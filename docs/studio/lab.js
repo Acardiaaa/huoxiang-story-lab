@@ -1,6 +1,6 @@
 'use strict';
 const app=document.querySelector('#app'),sheet=document.querySelector('#sheet'),msg=document.querySelector('#msg');
-const key='hx.studio.v1', empty=()=>({credit:{},runs:{},active:[0,0,1,1,0,0,0],person:[],notes:{},guide:true,product:null,last:0});
+const key='hx.studio.v2', empty=()=>({credit:{},runs:{},active:[0,0,1,1,0,0,0],person:[],notes:{},guide:false,product:null,last:0});
 let db=empty(),storageOK=true;
 try{Object.assign(db,JSON.parse(localStorage.getItem(key)||'{}'))}catch{storageOK=false}
 const esc=x=>String(x??'').replace(/[&<>"']/g,y=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[y]));
@@ -34,17 +34,17 @@ function modal(title,render){
  if(!sheet.open)sheet.showModal();sheet.scrollTop=0
 }
 sheet.addEventListener('click',e=>{let n=e.target.closest('[data-ma]');if(n)mAction[n.dataset.ma]();else if(e.target===sheet&&e.clientX<sheet.getBoundingClientRect().left)sheet.close()});
-app.addEventListener('click',e=>{let n=e.target.closest('[data-act]');if(n&&!n.disabled)action[n.dataset.act]()});
+app.addEventListener('click',e=>{let n=e.target.closest('[data-act]');if(n&&!n.disabled&&!frame)action[n.dataset.act]()});
 function profile(exporting=false){
  modal(exporting?'登记后导出报告':'研习登记',()=>'<p>姓名和学号用于生成个人实验报告。可以先匿名体验，交报告前补填。</p><form id="person"><label>姓名<input maxlength="28" required value="'+esc(db.person[0])+'"></label><label>学号<input maxlength="32" required value="'+esc(db.person[1])+'"></label><button class="primary">保存登记</button></form><p class="sub">记录保存在当前浏览器。共用设备请先导出报告，再清空个人记录。</p>'+mbtn('清空本机研习记录',()=>modal('清空记录？',()=>'<p>本机登记、分数、笔记与全部实验进度将被清空。</p>'+mbtn('保留记录',()=>sheet.close(),'primary')+mbtn('确认清空',()=>{db=empty();save();sheet.close();go(-1);draw()},'red')),'muted'));
  sheet.querySelector('form').onsubmit=e=>{e.preventDefault();const a=[...e.target.querySelectorAll('input')].map(x=>x.value.trim());if(a.includes(''))return toast('请填写完整');db.person=a;save();sheet.close();draw();if(exporting)exportReport();else toast('已登记')};
 }
 function help(){
- modal('第一次来实验室',()=>'<p>藿香正气系列制剂源于《太平惠民和剂局方》藿香正气散。现代品种的药典功能为解表化湿、理气和中。不同剂型的制法、指标和证据各有侧重。</p><h3>今天的工作</h3><p>先到动物观察台，选一个可以测量的问题。把实验记录带到色谱台，再接通制备设备、抽检样品，最后核对机制、主治和安全报告。每个台位都能直接进入。</p><h3>怎样计分</h3><p>每一站按步骤首次提交计分。操作前可以反复调整，首次错误该步记 0 分，纠正后继续。换研究方向、换剂型和复盘都保留首次分数。满分 100 分。</p><p>“实验记录”里可以记下自己检索的证据，查看各步操作和出处，导出报告。这里使用论文汇总数据与明确标识的教学情境，供教学研习。</p>'+mbtn('开始药效学评价 '+icon('arrow'),()=>go(0),'primary'))
+ modal('第一次来实验室',()=>'<p>藿香正气系列制剂源于《太平惠民和剂局方》藿香正气散。现代品种的药典功能为解表化湿、理气和中。不同剂型的制法、指标和证据各有侧重。</p><h3>今天的工作</h3><p>先到动物观察台，选一个可以测量的问题。把实验记录带到色谱台，再接通制备设备、抽检样品，最后核对机制、主治和安全报告。每个台位都能直接进入。</p><h3>怎样计分</h3><p>自由试调、移动样品和预览都可以反复进行。每步执行验收动作时计分，首次错误该步记 0 分，纠正后继续。换研究方向、换剂型和复盘都保留首次分数。满分 100 分。</p><p>“依据与笔记”可记录自行检索的证据。“实验记录”可查看操作并导出报告。这里使用论文汇总数据与明确标识的教学情境，供教学研习。</p>'+mbtn('开始药效学评价 '+icon('arrow'),()=>go(0),'primary'))
 }
 const runLabel=(i,k)=>i===0?studies[k].tag:(i===2||i===3)?forms[k]:chapters[i][0];
 function record(){
- modal('实验记录',()=>'<div class="reporthead"><b>'+esc(db.person.join(' · ')||'体验学员')+'</b><strong>'+total()+' / 100 分</strong></div><p>'+count()+' / 7 站完成 · 每步首次提交计分，纠正和复做保留原分。</p>'+mbtn(icon('download')+'导出实验报告',exportReport,'primary')+mbtn(icon('user')+'登记信息',profile,'muted')+chapters.map((a,i)=>'<section class="entry">'+mbtn(num(i)+'　'+a[0]+'<b>'+earned(i)+' / '+points(i)+' 分　→</b>',()=>go(i),'row')+a[5].map((k,l)=>'<div class="scoreline">'+k+'<span>'+(db.credit[i+'.'+l]??'待提交')+' / '+a[4][l]+'</span></div>').join('')+Object.keys(db.runs).filter(k=>k.startsWith(i+'-')).map(k=>{let h=db.runs[k];return h.steps.length||h.live?.wrong?'<details><summary>'+runLabel(i,+k.split('-')[1])+' · 操作记录</summary>'+[...h.steps,...(h.live?.wrong?[h.live]:[])].map((v,l)=>'<p><b>'+a[5][l]+'</b><br>'+esc(v.log.join(' → '))+'<br>'+esc(v.explain||v.wrong)+'</p>').join('')+'</details>':''}).join('')+(db.notes[i]?'<p>'+esc(db.notes[i])+'</p>':'')+'</section>').join('')+'<p class="sub">成绩按本浏览器的操作记录生成，供课堂形成性评价。</p>')
+ modal('实验记录',()=>'<div class="reporthead"><b>'+esc(db.person.join(' · ')||'体验学员')+'</b><strong>'+total()+' / 100 分</strong></div><p>'+count()+' / 7 站完成 · 每步首次验收计分，纠正和复做保留原分。</p>'+mbtn(icon('download')+'导出实验报告',exportReport,'primary')+mbtn(icon('user')+'登记信息',profile,'muted')+chapters.map((a,i)=>'<section class="entry">'+mbtn(num(i)+'　'+a[0]+'<b>'+earned(i)+' / '+points(i)+' 分　→</b>',()=>go(i),'row')+a[5].map((k,l)=>'<div class="scoreline">'+k+'<span>'+(db.credit[i+'.'+l]??'待提交')+' / '+a[4][l]+'</span></div>').join('')+Object.keys(db.runs).filter(k=>k.startsWith(i+'-')).map(k=>{let h=db.runs[k];return h.steps.length||h.live?.wrong?'<details><summary>'+runLabel(i,+k.split('-')[1])+' · 操作记录</summary>'+[...h.steps,...(h.live?.wrong?[h.live]:[])].map((v,l)=>'<p><b>'+a[5][l]+'</b><br>'+esc(v.log.join(' → '))+'<br>'+esc(v.explain||v.wrong)+'</p>').join('')+'</details>':''}).join('')+(db.notes[i]?'<p>'+esc(db.notes[i])+'</p>':'')+'</section>').join('')+'<p class="sub">成绩按本浏览器的操作记录生成，供课堂形成性评价。</p>')
 }
 function exportReport(){
  if(!db.person.length){profile(true);return}
@@ -79,7 +79,7 @@ function head(){
 function home(){
  let next=Object.keys(db.runs).length&&(!finished(db.last)||db.runs[db.last+'-'+db.active[db.last]]?.steps.length<chapters[db.last][4].length)?db.last:chapters.findIndex((_,i)=>!finished(i));
  let fresh=!Object.keys(db.runs).length;
- return '<div class="home">'+head()+'<div class="scene"><div class="room"><img src="lab.webp" alt="阳光下的本草实验室，选择仪器开始研习" draggable="false">'+chapters.map(([name,d,x,y],i)=>btn('<b>'+(finished(i)?icon('ok',16):num(i))+'</b>'+name+'<i></i>',()=>go(i),'spot '+(next===i?'now ':'')+(finished(i)?'done':''),'style="--x:'+x+'%;--y:'+y+'%" title="'+d+'"')).join('')+'</div></div><div class="desk"><div class="task"><div class="stamp">'+icon('flask',33)+'</div><div><small>'+(fresh?'来自秦老师的委托':next<0?'七站研习完成':'今日研习进度')+'</small><h2>'+(fresh?'从一张古方，到一份研究报告':next<0?'整理你的研究发现':chapters[next][0]+' · '+runLabel(next,db.active[next]))+'</h2><p>'+(fresh?'先选一个药效问题，看看实验结果能支持怎样的结论。':next<0?'打开实验记录，回看判断、订正和资料依据。':chapters[next][1])+'</p></div></div><div class="next"><div><b>'+count()+' / 7 站</b><div class="meter">'+chapters.map((_,i)=>'<i class="'+(finished(i)?'lit':'')+'"></i>').join('')+'</div></div>'+btn((fresh?'开始研习':next<0?'查看报告':'继续研习')+icon('arrow'),()=>next<0?record():go(next),'primary big')+'</div></div><footer><span>仅供教学模拟与科研思路训练，实际用药请遵医嘱。'+(storageOK?'':' 当前浏览器无法存档，请及时导出。')+'</span><div><img alt="复旦大学" src="fudan-university-official.png"><img alt="上海医学院" src="shanghai-medical-college-official.png"></div></footer></div>'
+ return '<div class="home">'+head()+'<div class="scene"><div class="room"><img src="lab.webp" alt="阳光下的本草实验室，选择仪器开始研习" draggable="false">'+chapters.map(([name,d,x,y],i)=>btn('<b>'+(finished(i)?icon('ok',16):num(i))+'</b>'+name+'<i></i>',()=>go(i),'spot '+(next===i?'now ':'')+(finished(i)?'done':''),'style="--x:'+x+'%;--y:'+y+'%" title="'+d+'"')).join('')+'</div></div><div class="desk"><div class="task"><div class="stamp">'+icon('flask',33)+'</div><div><small>'+(fresh?'来自秦老师的委托':next<0?'七站研习完成':'今日研习进度')+'</small><h2>'+(fresh?'今天，亲手完成一批藿香正气制剂':next<0?'整理你的研究发现':chapters[next][0]+' · '+runLabel(next,db.active[next]))+'</h2><p>'+(fresh?'点仪器自由探索，或从动物观察台开始。关键操作会写入实验记录。':next<0?'打开实验记录，回看判断、订正和资料依据。':chapters[next][1])+'</p></div></div><div class="next"><div><b>'+count()+' / 7 站</b><div class="meter">'+chapters.map((_,i)=>'<i class="'+(finished(i)?'lit':'')+'"></i>').join('')+'</div></div>'+btn((fresh?'开始研习':next<0?'查看报告':'继续研习')+icon('arrow'),()=>next<0?record():go(next),'primary big')+'</div></div><footer><span>仅供教学模拟与科研思路训练，实际用药请遵医嘱。'+(storageOK?'':' 当前浏览器无法存档，请及时导出。')+'</span><div><img alt="复旦大学" src="fudan-university-official.png"><img alt="上海医学院" src="shanghai-medical-college-official.png"></div></footer></div>'
 }
 function review(){return j<R.steps.length}
 function update(v){if(review())return;Object.assign(S,v);delete S.wrong;draw()}
@@ -93,23 +93,6 @@ function check(ok,answer,explain,why){
 }
 function nextStep(){j++;R.pos=j;draw();scrollTo(0,0)}
 function jump(l){R.pos=j=l;draw();scrollTo(0,0)}
-function choose(label,id,field='pick',multi=0,attrs=''){
- let chosen=multi?(S[field]||[]).includes(id):S[field]===id;
- return btn('<span class="tick">'+(chosen?icon('ok',16):'')+'</span>'+label,()=>{
- if(multi){let v=S[field]||[];if(chosen)v=v.filter(a=>a!==id);else v=[...v,id].slice(-multi);update({[field]:v})}else update({[field]:id})
- },'option '+(chosen?'sel '+(review()?'right':S.wrong?'error':''):'')+(multi?' multi':''),'aria-pressed="'+chosen+'" '+(review()?'disabled ':'')+attrs)
-}
-function order(a){return a.map((_,i)=>i).sort((x,y)=>Math.sin(19*x+5*c+b*7+j*31+2)-Math.sin(19*y+5*c+b*7+j*31+2))}
-function options(a,multi=0,field='pick',cls=''){return '<div class="opts '+cls+'">'+order(a).map(i=>choose(a[i],i,field,multi)).join('')+'</div>'}
-const equal=(a,d)=>a?.length===d.length&&d.every(v=>a.includes(v));
-function submit(label,ready,fn){
- if(review())return '';
- return btn(label+icon('arrow',17),fn,'primary submit',ready?'':'disabled')
-}
-function board(title,body,brief,controls,cta,tip=''){
- return '<div class="work"><section class="bench"><div class="heading"><div><small>'+runLabel(c,b)+'　/　'+chapters[c][5][j]+'</small><h2>'+title+'</h2></div>'+(c===2?switcher():'')+'<span class="marks">'+(db.credit[c+'.'+j]??'–')+' / '+chapters[c][4][j]+' 分</span></div>'+body+'</section><aside><div class="sideheading">'+icon('pen')+'<b>实验手记</b>'+(tip?btn(db.guide?'收起提示':'秦老师提示',()=>{db.guide=!db.guide;draw()},'link'):'')+'</div>'+(tip&&db.guide&&!review()?'<p class="tip">秦老师　'+tip+'</p>':'')+'<p class="brief">'+brief+'</p>'+controls+
- (review()?'<div class="feedback good">'+icon('ok')+'<div><b>'+(S.practice?'练习完成 · 首次得分保留':db.credit[c+'.'+j]?'已记录 · '+db.credit[c+'.'+j]+' 分':'已完成 · 首答 0 分')+'</b><p>'+S.explain+'</p></div></div>'+btn((j+1===chapters[c][4].length?'查看本站结果':'下一步')+icon('arrow'),nextStep,'primary submit'): (S.wrong?'<div role="alert" class="feedback bad">'+icon('redo')+'<div><b>请调整 · '+(S.practice?'练习保留原分':'本步首答 0 分')+'</b><p>'+S.wrong+'</p></div></div>':'')+cta)+'</aside></div>'
-}
 function finish(){
  const a=chapters[c],endings=[(b===6?'继续追踪这 11 批样品。到谱效台看看哪些峰和活性一起变化。':'研究记录已归档。下一站切换到藿香正气水，分析 11 批样品的谱效数据。'),'组分筛选提供了体外活性线索。下一站回到完整处方，按目标剂型决定各路物料的去向。','样品已送至质量台。接下来要用这一剂型的标准判读两个模拟批次。','本次复核覆盖选定的含量项目。接下来从质量指标转向动物组织中的信号变化。','这项机制研究来自运动性热射病动物模型。接下来核对能写入药典主治的内容。','适应证卡已经归档。药物警戒台收到一条用药后的皮疹记录。','个例已整理成模拟报告。可以导出整份实验记录，也可以回到任意一站练习。'];
  return '<section class="finish"><small>实验记录 '+num(c)+'　·　'+earned(c)+' / '+points(c)+' 分</small><h2>'+runLabel(c,b)+' · 已完成</h2><p>'+endings[c]+'</p>'+R.steps.map((v,i)=>btn('<b>'+num(i)+' '+a[5][i]+'</b><span>'+v.explain+'</span><em>'+db.credit[c+'.'+i]+' / '+a[4][i]+'</em>',()=>jump(i),'recap')).join('')+'<div class="footbuttons">'+btn('查看报告',record,'muted')+btn('复做本站',()=>modal('重新练习',()=>'<p>此路线的操作过程将由新记录替换，首次得分与个人笔记保留。</p>'+mbtn('开始复做',()=>{sheet.close();delete db.runs[c+'-'+b];openRun(b)},'primary')),'muted')+btn((c<6?'前往'+chapters[c+1][0]:'返回实验室')+icon('arrow'),()=>go(c===6?-1:c+1),'primary')+'</div></section>'
@@ -124,9 +107,10 @@ function station(){
  S=R.steps[j]||R.live;
  if(!R.ready)return head()+intro();
  let top='<nav>'+a[5].map((name,i)=>btn('<b>'+(i<R.steps.length?icon('ok',14):num(i))+'</b>'+name,()=>jump(i),i===j?'at':i<R.steps.length?'past':'',i>R.steps.length?'disabled':'')).join('')+switcher()+'</nav>';
- return head()+'<div class="workspace '+(c===2?'pipeline':'')+'">'+(c===2&&j<a[4].length?'':top)+(j>=a[4].length?finish():[animal,spectrum,processLab,quality,mechanism,indications,safety][c]())+'</div>'
+ return head()+'<div class="workspace '+(c===2?'pipeline':'')+'">'+top+(j>=a[4].length?finish():[animal,spectrum,processLab,quality,mechanism,indications,safety][c]())+'</div>'
 }
 function draw(){
+ if(typeof stopMotion==="function")stopMotion();sinks={};app.style.removeProperty('--gain');
  action=[];handles=[];app.innerHTML=c<0?home():station();save();
  const batch=document.querySelector('#batch');if(batch)batch.onchange=e=>openRun(+e.target.value);
  let at=document.querySelector('nav .at');if(at)at.parentNode.scrollLeft=Math.max(0,at.offsetLeft-at.parentNode.offsetLeft-35);

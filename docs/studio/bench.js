@@ -2,7 +2,7 @@
 const box=(t,h)=>'<div class="panel"><h3>'+t+'</h3>'+h+'</div>',hint=t=>'<p class="sub">'+t+'</p>',cap=t=>'<p class="caption">'+t+'</p>';
 function intro(){
  const isA=c===0;
- return '<section class="welcome"><div class="lead"><small>第 '+num(c)+' 站　/　'+chapters[c][0]+'</small><h2>'+(isA?'今天想验证什么？':'接一张制备工单')+'</h2><p>'+(isA?'秦老师在白板上写下“解表化湿，理气和中”。选一个可以测量的研究问题，用相应的样品、对照和指标回答它。':'从左侧取料，拖到设备上。依次接通各路物料，完成合流和成型，最后将这批制剂送往质检。')+'</p>'+hint('任选一条完成本站，其他路线可自由练习。每步按首次提交计分。')+'</div><div class="topics">'+(isA?studies:orders).map((a,i)=>{let v=db.runs[c+'-'+i]?.steps.length;return btn('<small>'+(isA?('藿香正气'+a.sample):'工单 '+num(i))+'　'+(v?v+'/'+chapters[c][4].length:'')+'</small><h3>'+(isA?a.tag:forms[i])+' '+icon('arrow')+'</h3><p>'+(isA?a.goal:a)+'</p>',()=>{let k=c+'-'+i;db.runs[k]??={steps:[],live:{}};db.runs[k].ready=true;openRun(i);scrollTo(0,0)},'topic','style="--color:'+(isA?'#246651':colors[i])+'"')}).join('')+'</div></section>'
+ return '<section class="welcome"><div class="lead"><small>第 '+num(c)+' 站　/　'+chapters[c][0]+'</small><h2>'+(isA?'今天想验证什么？':'接一张制备工单')+'</h2><p>'+(isA?'秦老师在白板上写下“解表化湿，理气和中”。选一个可以测量的研究问题，用相应的样品、对照和指标回答它。':'将物料送入设备，接好接收瓶，按工单控制运行条件。前几路提取物会留在台面，稍后一起调配。')+'</p>'+hint('任选一条完成本站，其他路线可自由练习。每步按首次提交计分。')+'</div><div class="topics">'+(isA?studies:orders).map((a,i)=>{let v=db.runs[c+'-'+i]?.steps.length;return btn('<small>'+(isA?('藿香正气'+a.sample):'工单 '+num(i))+'　'+(v?v+'/'+chapters[c][4].length:'')+'</small><h3>'+(isA?a.tag:forms[i])+' '+icon('arrow')+'</h3><p>'+(isA?a.goal:a)+'</p>',()=>{let k=c+'-'+i;db.runs[k]??={steps:[],live:{}};db.runs[k].ready=true;openRun(i);scrollTo(0,0)},'topic','style="--color:'+(isA?'#246651':colors[i])+'"')}).join('')+'</div></section>'
 }
 function art(type){
  const shape={
@@ -22,30 +22,136 @@ function art(type){
 function bars(names,vs,marked=[]){
  return '<div class="bars">'+vs.map((x,i)=>'<div class="bar '+(marked.includes(i)?'marked':'')+'"><span>'+names[i]+'</span><i><u style="width:'+(x/Math.max(...vs)*100)+'%"></u></i><b>'+x+'</b></div>').join('')+'</div>'
 }
-const selectStep=(a,key,ex,why,label='确认记录',n=0)=>submit(label,n?S.pick?.length===n:S.pick!=null,()=>check(n?equal(S.pick,key):S.pick===key,n?S.pick.map(x=>a[x]).join('、'):a[S.pick],ex,why));
-function animal(){
- const a=studies[b],body='<div class="sample">'+art(b===6?'vial':'mouse')+'<div><small>藿香正气'+a.sample+'　·　'+a.tag+'</small><h3>'+a.goal+'</h3></div></div>';
- if(!j){
- let m=[a.model,...a.other];
- return board('确定观察对象',body+box('样品与模型', '<div class="model">'+art('bottle')+'<span>藿香正气'+a.sample+'</span>'+icon('arrow')+'<b>'+(m[S.pick]||'等待选择')+'</b></div>')+(b===0?timelineCard():hint('虚拟研究设计 · 采用已发表的汇总数据，仅供模拟研习。')),'本次要调入哪组研究档案？',options(m),selectStep(m,0,a.why,a.why,'调入档案'),'先辨认问题中的病证、物种或取材部位。')
- }
- if(j===1){
- const g=a.groups;
- return board('圈定比较组',body+(b===6?bars(g,batches.map(r=>r[33]),S.pick):'')+box(b===6?'选择两批样品 · 抑菌圈直径均值（mm）':'从托盘中选取两组', '<div class="opts slots">'+g.map((n,i)=>choose((b===6?'':art('vial'))+n,i,'pick',2)).join('')+'</div>'),a.pair,'<div class="pair">'+(S.pick||[]).map(v=>g[v]).join(' ↔ ')+'</div>'+hint('已选 '+(S.pick?.length||0)+' / 2 · 再点可撤回'),selectStep(g,a.test,a.reason,a.reason,'锁定比较',2),'选好参照组，才能解释观察到的差异。')
- }
- if(j===2){
- let n=b===1?1:2;
- return board('配置检测面板',body+box('已装载的两组样品',a.test.map(k=>'<div class="model">'+art('vial')+a.groups[k]+icon('arrow')+'<b>'+(S.pick?.map(i=>a.indices[i]).join(' ＋ ')||'待配置')+'</b></div>').join('')),a.ask,options(a.indices,n),selectStep(a.indices,n===2?[0,1]:[0],a.why2,a.why2,'读取结果',n),'区分测量对象、取材位置和统计量。')
- }
- let plot=S.plot||0,[title,v]=a.plots[plot];
- let chart='<div class="tabs">'+a.plots.map(([name],i)=>btn(name,()=>{S.plot=i;draw()},plot===i?'active':'')).join('')+'</div>'+(typeof v[0]==='number'?bars(a.groups,v,[S.ref??a.test[0],a.test[1]])+groupProbe(a,v):'<div class="signals">'+v.map(t=>'<b>'+t+'</b>').join('')+'</div>');
- return board('读出实验结果',body+box('论文数据 · '+title,chart+cap(a.note)),a.q,options(a.claim),selectStep(a.claim,0,a.end,a.end,'写入结果'),'根据图上能够观察到的变化给出判断。')
-}
 function stats(p,exclude=-1){
  const data=batches.filter((r,i)=>i!==exclude),x=data.map(r=>r[p]),y=data.map(r=>r[33]),avg=a=>sum(a)/a.length;
  let X=avg(x),Y=avg(y),xy=sum(x.map((v,i)=>(v-X)*(y[i]-Y))),xx=sum(x.map(v=>(v-X)**2)),yy=sum(y.map(v=>(v-Y)**2));
  return {x,y,r:xy/Math.sqrt(xx*yy),m:xy/xx,k:Y-X*xy/xx}
 }
+const outlets=[
+['初漉液与续漉浓缩液','温浸液与水煎液','半夏干姜煎液','合并浓缩液','芳香油乙醇液'],
+['厚朴液、蒸馏液与锅内滤液','两路水提滤液','半夏干姜滤液','回收乙醇后的合并液','芳香部分与蒸馏液'],
+['四味醇提浓缩液','含甘草的水提浓缩液','半夏精制液','合并稠膏','熔融混合物'],
+['四味醇提清膏','合煎滤液','水相精制清膏','三膏混合物','待充填内容物']
+];
+const valves=[
+[0,'渗漉罐','初漉液','续漉液',['暂存','浓缩后并入','移出本批'],[0,1],'初漉液单独暂存。续漉液浓缩后并回，才能保留两段提取物。'],
+[0,'水蒸馏装置','蒸馏液','锅内水液',['水相精制','调配前暂存','移出本批'],[1,0],'蒸馏液留到调配时接回，锅内水液滤过后进入水相精制。'],
+[2,'半夏醇沉罐','上清液','沉淀',['回收乙醇','移出主线','合并入稠膏'],[0,1],'半夏支路保留上清液并回收乙醇。沉淀移出主线。'],
+[3,'甘草醇沉罐','上清液','沉淀',['送入囊壳','移出主线','浓缩成膏'],[2,1],'甘草支路取上清液浓缩成清膏。沉淀移出主线，囊壳单独准备。']
+];
+function sensitivity(p,id,t){
+ let r=stats(p,id).r;
+ return '<div class="probe">'+btn(S.drop?'恢复全部样品':'暂时移除第 '+(id+1)+' 批',()=>{S.drop=!S.drop;draw()},'muted')+'<b>'+(S.drop?'剩余 10 批 r = '+r.toFixed(3)+'　变化 '+(r-t.r>0?'+':'')+(r-t.r).toFixed(3):'敏感性分析')+'</b></div>'+cap(S.drop?'虚线表示去掉橙色样品后重新拟合的结果。切换批次观察 r 的变化。判分始终采用全部 11 批。':'试试移除一个极端点，观察相关性是否稳定。')
+}
+
+let frame=0,ghost=null,moving=null;
+const range=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const same=(a,d)=>a.length===d.length&&d.every(v=>a.includes(v));
+const autoLog=t=>{if(!review()){(S.trail??=[]).push(t);S.trail=S.trail.slice(-16);save()}};
+function stopMotion(){fluidStop();cancelAnimationFrame(frame);frame=0;document.body.classList.remove('busy');if(ghost)ghost.remove();ghost=moving=null}
+function run(label,end,duration=1550){
+ if(review()||frame)return;
+ const meter=document.querySelector('.cycle');meter.hidden=false;
+ const start=performance.now();document.body.classList.add('busy');
+ function step(t){const x=Math.min(1,(t-start)/duration);meter.style.setProperty('--percent',(x*100)+'%');meter.textContent=label+'　'+Math.round(x*100)+'%';
+ document.querySelector('.sim')?.style.setProperty('--run',x);
+ if(x<1)frame=requestAnimationFrame(step);else{stopMotion();meter.hidden=true;end()}}
+ frame=requestAnimationFrame(step)
+}
+function commit(label,available,fn){return review()?'':btn(label+icon('arrow',17),fn,'primary submit',available?'':'disabled')}
+function sim(title,goal,body,tools,actionBtn,help='',source=''){
+ let done=review(),score=db.credit[c+'.'+j],feedback=done?S.explain:S.wrong;
+ const goOn=btn(j+1===chapters[c][4].length?'查看记录':'继续操作',nextStep,'primary submit');
+ return '<article class="sim '+(done?'complete':S.wrong?'fault':'')+'"><div class="simtop"><div><small>'+runLabel(c,b)+'　/　'+num(j)+' · '+chapters[c][5][j]+'</small><h2>'+title+'</h2></div><div class="goal">'+goal+'</div><div class="simtools">'+(help?btn(icon('info',17)+'秦老师',()=>modal('秦老师的提示',()=>'<p>'+help+'</p>'),'muted'):'')+'<b class="marks">'+(score??'–')+' / '+chapters[c][4][j]+' 分</b></div></div><section class="surface">'+body+'</section><section class="toolbar">'+tools+'</section><div class="bottomline"><div class="cycle" hidden></div>'+(feedback?'<div role="status" class="feedback '+(done?'good':'bad')+'"><b>'+(S.practice?(done?'练习完成，原得分':'请调整，原得分'):(done?'已记录':'需调整'))+' · '+score+' 分</b><span>'+feedback+'</span></div>':'<div class="footnote">'+(source||'拖动或依次点选物件和目标位。可以反复调整，首次验收计分。')+'</div>')+(done?goOn:actionBtn)+'</div></article>'
+}
+function sourceObj(id,label,cl=''){
+ return btn(label,()=>update({held:S.held===id?null:id}),'object '+cl+(S.held===id?' picked':''),'data-from="'+id+'" aria-pressed="'+(S.held===id)+'" '+(review()?'disabled':''))
+}
+let sinks={};
+function sink(id,label,fn,cl=''){
+ sinks[id]=fn;
+ return btn(label,()=>{if(!review())fn(S.held)},'sink '+cl,'data-to="'+id+'" '+(review()?'disabled':''))
+}
+function transfer(list,i,source){
+ if(source==null){list[i]=null}else{
+ let prev=list.indexOf(source);if(prev>=0)list[prev]=null;
+ list[i]=source
+ }
+ return list
+}
+function rack(key,i,content,cl=''){
+ return sink(key+i,content,id=>{let slots=transfer((S[key]||[]).slice(),i,id);update({[key]:slots,held:null})},cl)
+}
+app.addEventListener('pointerdown',e=>{
+ const n=e.target.closest('[data-from]');if(!n||review()||e.button!==0||frame)return;
+ moving={x:e.clientX,y:e.clientY,n,id:+n.dataset.from};n.setPointerCapture(e.pointerId)
+});
+app.addEventListener('pointermove',e=>{
+ if(!moving)return;
+ if(!ghost&&Math.hypot(moving.x-e.clientX,moving.y-e.clientY)<7)return;
+ if(!ghost){ghost=moving.n.cloneNode(true);ghost.classList.add('flying');ghost.style.width=moving.n.offsetWidth+'px';document.body.append(ghost)}
+ ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';
+ document.querySelectorAll('.aim').forEach(n=>n.classList.remove('aim'));
+ document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-to],[data-bin]')?.classList.add('aim')
+});
+app.addEventListener('pointercancel',()=>{if(moving)stopMotion()});
+app.addEventListener('pointerup',e=>{
+ if(!moving)return;
+ let id=moving.id;moving=null;if(!ghost)return;
+ ghost.remove();ghost=null;
+ let el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-to],[data-bin]');
+ if(el)sinks[el.dataset.to||el.dataset.bin](id);else update({held:id});
+});
+function dial(key,title,min,max,step,initial,unit='',onChange){
+ let val=S[key]??initial;
+ handles.push(()=>{
+ const input=document.getElementById('dial'+key);
+ if(!input)return;
+ input.oninput=()=>{S[key]=+input.value;input.nextElementSibling.textContent=input.value+' '+unit;onChange?.(+input.value);save()};
+ input.onchange=()=>{if(S.wrong){delete S.wrong;draw()}};
+ });
+ return '<label class="dial">'+title+'<input id="dial'+key+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'" '+(review()?'disabled':'')+'><output>'+val+' '+unit+'</output></label>'
+}
+function tube(i,t,level=62){
+ const hue=['#f2b642','#47a991','#ed9363','#8e89be','#64a2cc','#94ab5a'][i%6];
+ return '<span class="tube" style="--liquid:'+hue+';--fill:'+level+'%"><i></i><b>'+num(i)+'</b></span><span>'+t+'</span>'
+}
+function screen(label,html){return '<div class="machine"><div class="nameplate"><i></i>'+label+'<span>●　HX / '+num(c)+'</span></div><div class="monitor">'+html+'</div><div class="vents"></div></div>'}
+function tray(title,html){return '<div class="tray"><h3>'+title+'</h3><div class="rack">'+html+'</div></div>'}
+function files(a){return range(a.length,i=>sourceObj(i,'<span class="filetab">'+num(i)+'</span>'+a[i],'filecard'))}
+function animal(){
+ const a=studies[b],n=b===1?1:2;
+ if(j===0){
+ const m=[a.model,...a.other],id=S.slot?.[0],order=[1,2,0].map(i=>(i+b)%3);
+ const status=id==null?'等待扫描':m[id];
+ let scan=sink('scanner','<div class="scanner">'+(id==null?'<div class="empty">放入档案</div>':'<div class="specimen">'+art(b===6?'vial':'mouse')+'<strong>'+status+'</strong></div>')+'<i></i></div>',k=>update({slot:[k??null],held:null}),'scandrop');
+ let t=b===0?'<div class="axis"><b>成模日</b><span>模型组取材</span><b>第七天</b><span>其余四组取材</span></div>':'<p>'+a.goal+'</p>';
+ return sim('调取研究样本',a.goal,'<div class="dual">'+screen('样本档案扫描台',scan)+tray('待查档案 · 拖至扫描台',order.map(i=>sourceObj(i,'<span class="filetab">HX-'+num(i)+'</span>'+m[i],'filecard')).join(''))+'</div>',(id===0?t:'<strong>'+status+'</strong>　'+(id==null?'取一份档案放上扫描台。':'核对样本背景与研究对象。')),commit('读取样本架',id!=null,()=>run('读取研究档案',()=>check(id===0,status,a.why,a.why))),a.why,'模拟调取研究档案 · 全程使用历史样本记录。')
+ }
+ if(j===1){
+ const g=a.groups,v=S.pair||[];
+ const slot=range(2,i=>rack('pair',i,'<small>'+(i?'观察位':'参照位')+'</small>'+(v[i]!=null?tube(v[i],g[v[i]]):'<span class="empty">＋</span>'),'well'));
+ const objs=g.map((name,i)=>sourceObj(i,tube(i,name),'tubeobj '+(v.includes(i)?'used':''))).join('');
+ let note=v.every(x=>x!=null)&&v.length===2?g[v[0]]+'　↔　'+g[v[1]]:'将两支代表样本放进对应的槽位。点击已放入的样本即可取出。';
+ return sim('装载一对样本',b===6?'把平均值最低和最高的两批分别放进参照位、观察位。':a.pair,'<div class="dual"><div class="block">'+tray('样本架　·　'+a.model,objs)+(b===6?'<details open><summary>抑菌圈均值 / mm</summary>'+g.map((n,i)=>n+'　'+batches[i][33]).join('　 ')+'</details>':'')+'</div>'+screen('双通道样本仓','<div class="wellrow">'+slot+'</div>')+'</div>',note,commit('锁定比较组',v[0]!=null&&v[1]!=null,()=>check(a.test.every((x,i)=>x===v[i]),note,a.reason,same(v,a.test)?'两组位置相反。把基线放在参照位，待观察样本放在观察位。':a.reason)),a.reason)
+ }
+ if(j===2){
+ const slots=S.channel||[],ready=Array.from({length:n},(_,i)=>slots[i]).every(x=>x!=null);
+ let wells=range(n,i=>rack('channel',i,'<small>通道 '+(i+1)+'</small><strong>'+(a.indices[slots[i]]||'＋ 插入模块')+'</strong>','port'));
+ return sim('搭建检测通道',a.ask,'<div class="dual">'+screen('数据采集器','<div class="wellrow">'+a.test.map((x,i)=>'<div class="loaded">'+tube(x,a.groups[x])+'</div>').join('')+'<div class="plugs">'+wells+'</div>')+tray('可用模块 · 拖入通道',order(a.indices).map(i=>sourceObj(i,'<span class="chipface">◍　0'+(i+1)+'</span>'+a.indices[i],'microchip')).join(''))+'</div>',(ready?'已装入　'+slots.map(i=>a.indices[i]).join('　＋　'):'两组样本共用相同的检测通道。'),commit('启动采集',ready,()=>run('读取已发表的观测结果',()=>check(same(slots,n===1?[0]:[0,1]),slots.map(i=>a.indices[i]).join('、'),a.why2,a.why2))),a.why2,'模拟读取文献数据，通道用于指定观察指标。')
+ }
+ const plot=S.plot||0,[name,v]=a.plots[plot],numeric=typeof v[0]==='number',idx=S.ref??a.test[0],target=a.test[1];
+ const reads=S.reads||[],needed=b===0?3:a.plots.length;
+ const readId=plot+'-'+(numeric?idx:'x');
+ let val=numeric?a.groups[target]+' '+v[target]+'　/　'+a.groups[idx]+' '+v[idx]:v.join('　');
+ let chart=numeric?bars(a.groups,v,[target,idx]):'<div class="signals">'+v.map(t=>'<b>'+t+'</b>').join('')+'</div>';
+ let probes=numeric?'<div class="rack">'+a.groups.map((t,i)=>i===target?'':btn(t,()=>update({ref:i}),idx===i?'active':'muted',review()?'disabled':'')).join('')+'</div>':'';
+ let tabs='<div class="rack">'+a.plots.map(([t],i)=>btn(t,()=>update({plot:i}),plot===i?'active':'muted',review()?'disabled':'')).join('')+'</div>';
+ const marks=a.plots.map((_,i)=>i+'-'+(numeric?a.test[0]:'x'));if(b===0)marks.push('0-0');
+ let ok=marks.every(id=>reads.some(d=>d.id===id));
+ return sim('建立对照记录',b===0?'用自然恢复作参照，记录两项读数。再将 D-乳酸的参照切到第 0 天模型组，观察差值变化。':'逐通道记录选定两组的结果。可切换其他参照组，观察比较对象改变后的差异。','<div class="dual">'+screen('信号读出 · '+name,chart+'<div class="led">'+(numeric?'均值差　'+(+(v[target]-v[idx]).toFixed(4)):val)+'</div>')+'<div class="paper"><small>对照记录　'+marks.filter(id=>reads.some(d=>d.id===id)).length+' / '+needed+'</small>'+reads.map(d=>'<p>'+d.t+'</p>').join('')+cap(a.note)+'</div></div>',tabs+probes+(review()?'':btn('记录当前读数',()=>update({reads:[...reads,{id:readId,t:name+'　'+val}]}),'muted',reads.some(d=>d.id===readId)?'disabled':'')),commit('归档数据',ok,()=>check(true,reads.map(r=>r.t).join(' / '),a.end,'')),a.reason,'仅记录论文中的方向或组均值。自由探索不会覆盖已保存的读数。')
+}
+
 function spectrum(){
  if(!j){
  let p=S.peak||13,id=S.batch??0,t=stats(p),max=Math.max(...t.x)*1.08,min=Math.min(...t.x)*.85,X=v=>58+450*(v-min)/(max-min),Y=v=>205-(v-8.7)*43;
@@ -55,87 +161,103 @@ function spectrum(){
  function peak(i){if(review())return;S.peak=i;S.seen=[...new Set([13,...(S.seen||[]),i])];delete S.wrong;draw()}
  let graphbody='<div class="instrument"><div class="read"><b>峰 '+p+'　·　11 批</b><strong>Pearson r = '+t.r.toFixed(3)+'</strong></div>'+graph+'<div class="read">'+btn('‹',()=>{S.batch=(id+10)%11;draw()},'muted','aria-label="上一批"')+'<b>第 '+(id+1)+' 批　'+t.x[id]+' / '+t.y[id].toFixed(2)+' mm</b>'+btn('›',()=>{S.batch=(id+1)%11;draw()},'muted','aria-label="下一批"')+'</div>'+sensitivity(p,id,t)+'</div><div class="peaks">'+Array.from({length:32},(_,k)=>{let i=k+1;return btn('<span>'+i+'</span><i style="height:'+Math.max(3,batches[id][i]/Math.max(...batches[id].slice(1,33))*64)+'px"></i>',()=>peak(i),p===i?'selected':'','aria-label="峰 '+i+'" '+(review()?'disabled':''))}).join('')+'</div>'+cap('点击峰号切换散点图，点散点切换批次。下方为该批峰面积柱图，按峰编号排列。r 由原文表 3 与 3.1.4 的舍入值重算。');
  let seen=S.seen||[13];
- return board('追踪活性相关峰',graphbody,'给药后大鼠肠道内容物的 32 个共有峰中，哪个峰面积与抑菌圈直径的线性正相关最强？',hint('已比较 '+seen.length+' 个峰 · 至少查看 3 个') +(!review()?btn('扫描全部 32 峰',()=>{S.seen=Array.from({length:32},(_,i)=>i+1);draw()},'link'):'')+'<div class="chips">'+seen.slice().sort((x,y)=>stats(y).r-stats(x).r).slice(0,4).map(k=>btn('峰 '+k+'　'+stats(k).r.toFixed(3),()=>peak(k),k===p?'active':'',review()?'disabled':'')).join('')+'</div>'+hint('按已查看的 r 值排列。橙线为一元线性拟合。'),submit('记录峰 '+p,seen.length>=3,()=>check(p===26,'峰 '+p+'，r = '+t.r.toFixed(3),'峰 26 的 r 约 0.920，居 32 峰之首。这是小样本探索性关联，还需对照品和活性证据。','最大峰面积与最强相关是两个排序。查看峰 26、28、29，比较点列与拟合线。')),'观察点列与拟合线的距离。把强相关峰与高峰面积的峰放在一起比较。')
+
+ return sim('追踪活性相关峰','切换峰号，观察 11 批峰面积与抑菌圈直径的关系。尝试留出一批，再锁定全样本正相关最强的峰。',screen('HPLC / 指纹分析',graphbody),'<b>已查看 '+seen.length+' 峰</b>　'+(review()?'':btn('全峰扫描',()=>run('计算 32 峰',()=>update({seen:Array.from({length:32},(_,i)=>i+1)})),'muted'))+'<div class="chips">'+seen.slice().sort((x,y)=>stats(y).r-stats(x).r).slice(0,4).map(k=>btn('峰 '+k+'　'+stats(k).r.toFixed(3),()=>peak(k),k===p?'active':'')).join('')+'</div>',commit('锁定峰 '+p,seen.length>=3,()=>check(p===26,'峰 '+p+'，r = '+t.r.toFixed(3),'峰 26 的 r 约为 0.920。先核对身份，再寻找独立活性证据。','峰面积最大与相关最强是两个排序。扫描全部峰后复核正相关系数。')),'至少查看三个峰。可点散点切换批次，观察单个点对拟合的影响。','查看至少 3 个峰后可锁定。依据张洪坤等表 3、3.1.4 重算。')
  }
  if(j===1){
- let a=['厚朴酚','和厚朴酚','橙皮苷'];
- return board('对照品叠合',box('峰 26 · 身份核验','<div class="trace">'+['样品 26','对照 A','对照 B','对照 C'].map((v,i)=>'<div><b>'+v+'</b><svg viewBox="0 0 380 55"><path fill="none" stroke="currentColor" stroke-width="2.5" d="M0 48H'+([172,237,172,52][i])+'q6 0 10-43q5 43 10 43H380"/></svg></div>').join('')+'</div>'+cap('峰位匹配示意 · 依据原文图 2 的归属关系绘制，横向位置与峰高均为模拟。'))+hint('对照 A　厚朴酚　 /　B　和厚朴酚　 /　C　橙皮苷'),'给峰 26 贴上原研究中的归属标签。',options(a),selectStep(a,1,'原研究将峰 26 归为和厚朴酚。共洗脱风险仍需结合其他鉴定信息评估。','沿同一横轴对比峰顶位置。注意区分厚朴酚和和厚朴酚。','贴签'),'平行比较峰顶位置，再查看对照品名称。')
+ const names=['橙皮苷','厚朴酚','和厚朴酚'],k=S.refV?.[0],centers=[105,380,263],dx=S.shift??0;
+ const redraw=val=>{const line=document.querySelector('#overlay');if(line)line.setAttribute('transform','translate('+val+' 0)')};
+ let graph='<svg viewBox="0 0 500 180" class="plot"><path d="M0 160H500 M263 10V160" stroke="#85bbab" stroke-dasharray="4"/><text x="236" y="14">峰 26</text>'+curve([[100,43,7],[171,20,9],[263,130,7],[380,70,8],[449,25,5]],'#126e66')+'<g id="overlay" transform="translate('+dx+' 0)">'+(k!=null?curve([[centers[k]+12,109,7]],'#d16a36'):'')+'</g></svg>';
+ let v=tray('对照品架',names.map((n,i)=>sourceObj(i,tube(i,n),'tubeobj')).join(''));
+ return sim('校准并叠合对照品','把对照瓶放到进样口。仪器日志显示橙线整体向右漂移了 12 格。校正横轴，找到与峰 26 重合的对照。','<div class="dual">'+screen('色谱叠合 · 绿色为样品',graph+dial('shift','漂移校正',-20,20,1,0,'格',redraw))+'<div>'+v+rack('refV',0,'进样口　'+(names[k]||'＋ 放入对照品'),'loadsocket')+'</div></div>','<b>对照品</b>　'+(names[k]||'等待进样'),commit('标定峰位',k!=null,()=>check(k===2&&Math.abs((S.shift??0)+12)<=1,names[k]+'，校正 '+(S.shift??0)+' 格','原研究将峰 26 归属为和厚朴酚，位置重合提供身份线索，仍须留意共洗脱。',k!==2?'校正后比较峰顶。换瓶时保留同一漂移校正值。':'橙线仍有漂移。向左校正，直到两峰峰顶对齐。')),'向左移动用负值。比较多个对照品，每次都要使用相同校正量。','峰位与漂移为教学模拟，峰归属据原文图 2。')
  }
- let names=['水层','醋酸乙酯层','正丁醇层','石油醚层'];
- return board('交叉核对提取部位','<div class="sample">'+art('flask')+'<div><small>新样品 · 藿香正气水的分部位研究</small><h3>这次送检的是制剂提取部位，与上一步的肠道内容物来自两项研究。</h3></div></div>'+box('金黄色葡萄球菌 · 文献图 1 定性示意','<div class="fractions">'+names.map((n,i)=>btn('<i style="--zone:'+([56,27,14,73][i])+'px"></i>'+n,()=>update({pick:i}),S.pick===i?'chosen '+(review()?'right':S.wrong?'error':''):'',review()?'disabled':'')).join('')+'</div>'+cap('示意圆环仅供区分大小，未作毫米定量。')),'点击图中的部位，挑选本研究中抑菌圈最大的组分，送入成分鉴定。',hint('当前标签　'+(names[S.pick]||'尚未选定')),selectStep(names,3,'该研究中石油醚层抑菌圈最大，水层也有活性。分离结果支持和厚朴酚的活性。石油醚层是该条件下的抑菌有效部位之一。','比较外圈大小。水层也显示活性，优先级取决于本图中最大的抑菌圈。','提交部位'),'两项研究的材料不同，结论需分别记录。')
+ const layers=['水层','醋酸乙酯层','正丁醇层','石油醚层'],radii=[58,29,18,78];
+ let marked=S.marked||[],focus=S.focus??0;
+ let d=dial('lens','测量环直径',12,100,1,35,'格',v=>document.querySelector('.lens').style.width=v+'%');
+ return sim('测量部位图像','依次观察四张图，用测量环贴合外圈并记录。拖动最大读数对应的样品到留样架。','<div class="dual">'+screen('图像判读 · 独立研究','<div class="petri"><div class="zone" style="width:'+radii[focus]+'%"></div><div class="lens" style="width:'+(S.lens??35)+'%"></div></div>'+d)+'<div class="paper">'+layers.map((n,i)=>'<div class="labelrow">'+btn(n,()=>update({focus:i}),focus===i?'active':'muted',review()?'disabled':'')+(marked[i]?sourceObj(i,'◎　'+marked[i]+' 格','measured'):'待测')+'</div>').join('')+rack('saved',0,'留样架　'+(layers[S.saved?.[0]]||'＋'),'loadsocket')+'</div></div>',review()?'':btn('读数 · '+layers[focus],()=>{if(Math.abs((S.lens??35)-radii[focus])>4)return toast('测量环与外圈还有间距，请微调。');let a=marked.slice();a[focus]=S.lens??35;update({marked:a,focus:a.findIndex((_,i)=>!a[i])>=0?a.findIndex((_,i)=>!a[i]):(focus+1)%4})},'muted'),commit('移交留样',marked.filter(Boolean).length===4&&S.saved?.[0]!=null,()=>check(S.saved[0]===3,layers[S.saved[0]]+'，教学刻度 '+marked.join('/'),'李焕丹等研究中，石油醚层对金黄色葡萄球菌的抑菌圈最大，水层也有活性。这是该条件下的有效部位之一。','比较四张图的环径记录，保留最大的一份。')),'拖动滑块让虚线贴住绿色外圈。点已记录的读数再点留样架也可移动。','定性重绘 · 格数为虚拟刻度，非论文实测直径。材料改为藿香正气水提取部位。')
+}
+function curve(peaks,color){
+ let points=range(501,i=>i+','+(160-sum(peaks.map(([x,h,w])=>h*Math.exp(-((i-x)**2)/(2*w*w))))).toFixed(2)+' ');
+ return '<polyline fill="none" stroke="'+color+'" stroke-width="2.5" points="'+points+'"/>'
+}
+const recipes=[
+ [['浸渍时长',6,36,1,12,'h',24,24],['温浸温度',40,100,1,60,'℃',80,80],['干姜量',5,18,.1,10,'g',13.5,13.5],null,null,['乙醇量',20,65,1,30,'%',40,50]],
+ [['回流时间',15,120,5,30,'min',60,60],['温浸温度',40,100,1,60,'℃',80,80],['干姜量',5,18,.1,10,'g',6.8,6.8],['清膏相对密度（50 ℃）',1,1.4,.01,1.05,'',1.1,1.2],null,['调配 pH',4,8,.1,5,'',5.8,6.2]],
+ [['乙醇浓度',40,90,1,60,'%',70,70],['浓缩相对密度（75±1 ℃）',1,1.4,.01,1.2,'',1.05,1.15],['醇沉含醇量',30,80,1,45,'%',60,65],['稠膏相对密度（75±1 ℃）',1,1.5,.01,1.2,'',1.30,1.35],['基质温度',40,105,1,55,'℃',65,85],null],
+ [['乙醇提取次数',1,4,1,1,'次',2,2],['水煎次数',1,4,1,1,'次',2,2],['干姜量',5,18,.1,10,'g',16.5,16.5],null,null,null]
+];
+function pipeParts(){
+ const common=['四味药材','茯苓 + 大腹皮','半夏 + 干姜'];
+ if(j<3)return [common[j]];
+ if(j===3)return [...(b===1?['厚朴醇提液与锅内滤液',...outlets[b].slice(1,3)]:outlets[b].slice(0,3)),...(b===2?[]:['甘草浸膏'])];
+ if(j===4)return ['广藿香油','紫苏叶油',...(b===2||b===3?[outlets[b][3]]:[]),...(b===1?['暂存蒸馏液']:[]),...(b===2?['PEG 6000']:[])];
+ return [outlets[b][4],...(b===0||b===1?[outlets[b][3]]:[]),...(b===3?['囊壳']:[])];
 }
 function processLab(){
- let [feed,opts,idx,notes,types]=pipes[j],ans=idx[b],pick=S.pick;
- if(S.valveMode)return valveLab(valves[b]);
- const from=btn(art(j===4?'bottle':'vial')+'<strong>'+feed+'</strong>'+(S.armed?'已取料':'点选或拖动'),()=>update({armed:true}),'feed '+(S.armed?'armed':''),'draggable="'+!review()+'"');
- const put=i=>update({pick:i,armed:true});
- handles.push(()=>{
- drawFlow();const el=document.querySelector('.feed');el.ondragstart=e=>{e.dataTransfer.setData('text/plain','material');el.classList.add('armed')};
- document.querySelectorAll('[data-gear]').forEach(x=>{x.ondragover=e=>{e.preventDefault();x.classList.add('over')};x.ondragleave=()=>x.classList.remove('over');x.ondrop=e=>{e.preventDefault();if(e.dataTransfer.getData('text/plain')==='material')put(+x.dataset.gear)}})
- });
- const devices=order(opts).map(i=>btn(art(types[i])+'<span>'+opts[i]+'</span>',()=>put(i),'gear '+(pick===i?'linked '+(review()?'right':S.wrong?'error':''):''),'data-gear="'+i+'" '+(review()?'disabled':''))).join('');
- const map='<div class="pipefield" style="--route:'+colors[b]+'"><div class="routemap">'+pipes.map(([n,o,map,t,ty],k)=>btn((R.steps[k]||j===k&&pick!=null?art(ty[R.steps[k]?.pick??pick]):'<span class="stepid">'+num(k)+'</span>')+'<b>'+chapters[2][5][k]+'</b>',()=>jump(k),k<R.steps.length?'passed':j===k?'current':'',k>R.steps.length?'disabled':'')).join('')+'</div><div class="machinery"><svg class="flow" aria-hidden="true"></svg>'+from+'<div class="gears">'+devices+'</div><div class="receiver '+(review()?'filled':'')+'">'+art(j===5?['bottle','bottle','pill','capsule'][b]:'pot')+'<b>'+(review()?(j===5?forms[b]:outlets[b][j]):'待接收')+'</b></div></div></div>';
- let memo=R.steps.slice(0,j).map((v,i)=>'<div class="logline">'+icon('ok',15)+outlets[b][i]+'</div>').join('');
- let mismatch=forms.filter((_,k)=>idx[k]===pick).join('、');
- return board('接通'+chapters[c][5][j],map+hint('拖动物料到设备，或直接点设备预接。运行前可以随时改接。'),orders[b]+'。',memo+'<div class="selection">'+(opts[pick]||'等待接入设备')+'</div>',submit('运行这段管道',pick!=null,()=>{if(j===valves[b][0]&&pick===ans){update({valveMode:true});scrollTo(0,0);return}check(pick===ans,opts[pick],notes[b],'这条支路通向'+mismatch+'。本工单要求'+orders[b]+'。'+notes[b]+' 请改接后运行。')}),'当前物料为'+feed+'。对照工单检查本段产物能否流入后续设备。')
+ const [desc,modes,keys,notes,types]=pipes[j],expected=keys[b],v=valves[b],special=j===v[0],q=recipes[b][j],parts=pipeParts(),poured=S.poured||[],mode=S.mode??-1;
+ let target=q?(q[6]===q[7]?q[6]:q[6]+'～'+q[7])+' '+q[5]:'';
+ let all=poured.length===parts.length,locked=review(),g=S.valves||[],loaded=g.filter(k=>k!=null).length;
+ function pour(id){if(id==null)return toast('先从托盘取料');if(poured.includes(id))return toast('这份物料已投入');update({poured:[...poured,id],held:null})}
+ const shelf=tray('已投料 · '+poured.length+'/'+parts.length,parts.map((n,i)=>sourceObj(i,art(j<3?'pot':'vial')+n,'portion '+(poured.includes(i)?'used':''))).join(''));
+ const modeDial=order(modes).map(i=>btn(art(types[i])+'<span>'+modes[i]+'</span>',()=>update({mode:i}),'tool '+(i===mode?'chosen':''),'data-gear="'+i+'" '+(locked?'disabled':''))).join('');
+ const liquid=all?75:poured.length/parts.length*75;
+ let tank=sink('intake','<span class="kettle"><i style="--amount:'+liquid+'%"></i><b></b><em></em></span><b>'+(all?'已投料':'＋ 投料口')+'</b>',pour,'intake');
+ function turn(i){let a=g.slice();a[i]=((a[i]??-1)+1)%v[4].length;update({valves:a})}
+ const dest=special?range(2,i=>btn('<span class="knob" style="--angle:'+((g[i]??-1)*90)+'deg"></span><span>'+v[i+2]+'<b>'+(v[4][g[i]]||'转动阀门')+'</b></span>',()=>turn(i),'valvewheel',locked?'disabled':'')):btn('<span class="knob" style="--angle:'+(S.valve?90:0)+'deg"></span>'+(S.valve?'已开阀':'开出料阀'),()=>update({valve:!S.valve}),'valvewheel',locked?'disabled':'');
+ const result=j===5?forms[b]:outlets[b][j];
+ const plant='<div class="plant" style="--route:'+colors[b]+'">'+tank+'<div class="connect '+(mode>=0?'linkedup':'')+'"></div><div class="engine">'+(mode<0?'<span class="empty">待接设备</span>':art(types[mode])+'<b>'+modes[mode]+'</b>')+'</div><div class="connect '+((special?loaded===2:S.valve)?'linkedup':'')+'"></div><div class="exit">'+dest+'</div><div class="catch"><span class="bottle"><i></i></span><strong>'+(locked?result:'接收瓶')+'</strong></div></div>';
+ let params=q?dial('setting',...q.slice(0,6)):'';
+ if(special&&S.collecting&&!locked)return collector(v,notes);
+ const instruction=(j<3?desc+'。':'')+(j===3?'合并前段提取物，核对甘草去向。':j===4?'接入两种芳香油，核对暂存物和辅料。':j===5?orders[b]+'。':'')+(special?'转动两个阀门分配出口。':'接上设备，打开出料阀。');
+ const runNow=()=>{let issue=mode!==expected?'设备与本工单不符。'+notes[b]:special&&v[5].some((val,i)=>g[i]!==val)?v[6]:q&&((S.setting??q[4])<q[6]||(S.setting??q[4])>q[7])?'本段的'+q[0]+'要求为 '+target+'。请重新调节。':'';
+ const log=[parts.join('、'),modes[mode],q?q[0]+' '+(S.setting??q[4])+' '+q[5]:'',special?g.map((k,i)=>v[i+2]+'→'+v[4][k]).join('，'):'开阀'].filter(Boolean).join(' / ');
+ if(issue)check(false,log,notes[b],issue);else if(special)update({collecting:true,operation:log,feed:0});else run('物料输送 · '+result,()=>check(true,log,notes[b],''),2200)};
+ return sim('制备线 · '+chapters[2][5][j],instruction,'<div class="factory">'+shelf+plant+'<div class="devices">'+modeDial+'</div></div>',params+'<details class="logbook"><summary>工艺单与暂存区</summary><p>'+notes[b]+'</p>'+R.steps.slice(0,j).map((z,i)=>'<p>✓ '+outlets[b][i]+'</p>').join('')+'</details>'+(locked?'':btn('清空投料',()=>update({poured:[],held:null}),'muted')),commit(j===5?'成型送检':'运行收液',all&&mode>=0&&(special?loaded===2:S.valve),runNow),notes[b]+(special?v[6]:''),'先拖入全部物料，再接设备、调参数、开阀。'+(q?' 本段目标　'+q[0]+' '+target:'')+'　·　液位与时间为示意。')
 }
 
+function order(a){return a.map((_,i)=>i).sort((x,y)=>Math.sin(19*x+5*c+b*7+j*31+2)-Math.sin(19*y+5*c+b*7+j*31+2))}
 
-const outlets=[
-['初漉液与续漉浓缩液','温浸液与水煎液','半夏干姜煎液','合并浓缩液','芳香油乙醇液'],
-['厚朴液、蒸馏液与锅内滤液','两路水提滤液','半夏干姜滤液','回收乙醇后的合并液','芳香部分与蒸馏液'],
-['四味醇提浓缩液','含甘草的水提浓缩液','半夏精制液','合并稠膏','熔融混合物'],
-['四味醇提清膏','合煎滤液','水相精制清膏','三膏混合物','待充填内容物']
-];
-function drawFlow(){
- const field=document.querySelector('.machinery');if(!field)return;
- const r=field.getBoundingClientRect(),pos=n=>{let q=n.getBoundingClientRect();return [q.x-r.x,q.y+q.height/2-r.y,q.right-r.x]};
- const [l,y,x]=pos(field.querySelector('.feed')),[e,z]=pos(field.querySelector('.receiver'));
- let paths=[],lines=[];
- for(let el of field.querySelectorAll('.gear')){
- const [a,h,q]=pos(el),inlet='M'+x+' '+y+' H'+((x+a)/2)+' V'+h+' H'+a,outlet='M'+q+' '+h+' H'+((q+e)/2)+' V'+z+' H'+e;
- paths.push('<path d="'+inlet+' '+outlet+'"/>');
- if(el.classList.contains('linked')){
- let color=S.wrong?'#c0352c':'var(--route)';
- lines.push('<path stroke="'+color+'" d="'+inlet+'"/>');
- if(review())lines.push('<path stroke="'+color+'" d="'+outlet+'"/><path class="flowpath" stroke="#fff" d="'+inlet+' '+outlet+'"/>')
+
+let fluidFrame=0;
+function fluidStop(){cancelAnimationFrame(fluidFrame);fluidFrame=0}
+function collector(v,notes){
+ const d=S.feed??0,g=S.valves,counts=S.collected||[0,0,0,0,0,0],amount=k=>sum(counts.slice(k*3,k*3+3)),to=v[5],ready=()=>[0,1].every(i=>counts[3*i+to[i]]>=99.999);
+ function pause(){
+ fluidStop();save();const pump=document.querySelector('#pump');if(pump){pump.textContent='启动输送';document.querySelector('.liquidrig').classList.remove('running')}
  }
+ function paint(){
+ for(let i=0;i<2;i++){
+ document.querySelector('#feed'+i+' i').style.height=100-amount(i)+'%';
+ document.querySelector('#feed'+i+' output').textContent=Math.round(100-amount(i))+'%';
  }
- field.querySelector('.flow').innerHTML=paths.join('')+lines.join('')
+ for(let i=0;i<3;i++){
+ const dest=document.querySelector('#recv'+i);
+ [0,1].forEach(k=>{let el=dest.querySelectorAll('i')[k];el.style.height=counts[i+3*k]+'%';el.style.bottom=k?counts[i]+'%':'0%'});
+ dest.querySelector('output').textContent=Math.round(counts[i]+counts[i+3])+'%';
+ dest.classList.toggle('misroute',[0,1].some(k=>counts[i+3*k]>.001&&to[k]!==i))
+ }
+ let msg=document.querySelector('.fluidstate');if(!msg)return;
+ let bad=counts.some((x,i)=>x>.001&&i%3!==to[Math.floor(i/3)]);
+ msg.textContent=bad?'有物料流入其他接收位。复位后重新分配。':ready()?'两路已收齐，可以封存。':amount(d)>=100?'此路已收齐，切换另一出口。':v[d+2]+' → '+v[4][g[d]];
+ document.querySelector('.submit').disabled=!ready()
+ }
+ function pump(){
+ if(fluidFrame)return pause();
+ if(amount(d)>=100)return toast('此路已排空，请切换另一出口。');
+ let last=performance.now(),lastSaved=last;
+ document.querySelector('#pump').textContent='暂停输送';document.querySelector('.liquidrig').classList.add('running');
+ const tick=t=>{
+ let dt=Math.min(100,t-last);last=t;
+ const free=100-counts[g[d]]-counts[3+g[d]];if(free<=.00001){pause();toast('接收瓶已满，检查管路。');return}counts[d*3+g[d]]+=Math.min(free,100-amount(d),dt*(S.rate??50)/1000);S.collected=counts;paint();
+ if(t-lastSaved>300){save();lastSaved=t}
+ if(g[d]!==to[d]&&counts[d*3+g[d]]>=8){pause();return}if(amount(d)>=99.999){counts[d*3+g[d]]+=100-amount(d);paint();return pause()};fluidFrame=requestAnimationFrame(tick)
+ };
+ fluidFrame=requestAnimationFrame(tick)
+ }
+ const from=range(2,k=>btn('<span class="vessel"><i></i></span><b>'+v[2+k]+'</b><output>100%</output>',()=>{pause();update({feed:k})},'jug '+(k===d?'active':''),'id="feed'+k+'"'));
+ const recv=range(3,i=>btn('<span class="vessel"><i></i><i></i></span><b>'+v[4][i]+'</b><output>0%</output>',()=>{pause();let a=g.slice();a[d]=i;update({valves:a})},'jug '+(g[d]===i?'active':''),'id="recv'+i+'"'));
+ handles.push(paint);
+ return sim(v[1]+' · 手动收集','先点出口，再点对应接收位。启动输送，待该路排空后切换另一出口。点接收位可以改接。','<div class="liquidrig"><div class="array">'+from+'</div><div class="linkpipe"><span>泵</span></div><div class="array">'+recv+'</div></div>',dial('rate','动画流速',20,100,5,50,'%/秒')+btn('启动输送',pump,'primary','id="pump"')+btn('复位',()=>{pause();update({collected:null,feed:0})},'muted')+btn('返回设备',()=>{pause();update({collecting:false,collected:null})},'muted')+'<b class="fluidstate"></b>',commit('封存两路',ready(),()=>check(true,S.operation+'，双路收集完成',notes[b],'')),v[6],'各路按独立的 100% 进度示意，瓶内颜色表示来源。虚拟进度与实际体积无关。')
 }
-window.addEventListener('resize',drawFlow);
-
-function groupProbe(a,vs){
- if(typeof vs[0]!=='number')return '';
- const target=a.test[1],ref=S.ref??a.test[0],delta=+(vs[target]-vs[ref]).toFixed(4);
- const choices=a.groups.map((n,i)=>i===target?'':'<option value="'+i+'" '+(i===ref?'selected':'')+'>'+n+'</option>').join('');
- handles.push(()=>{document.querySelector('#reference').onchange=e=>{S.ref=+e.target.value;draw()}});
- let meaning=b===0?['与造模结束时相比，变化包含了七天中的自然恢复。','两组在同一天取材，可对比同期变化。','与健康基线相比，读到的是残余差距。','比较两个剂量组，回答的是剂量差异。'][ref]:'更换参照会改变这项差值的含义。均值差只描述数据，统计显著性需另核。';
- return '<div class="probe"><label>探索 · 更换参照 <select id="reference">'+choices+'</select></label><b>'+a.groups[target]+' − 参照 = '+(delta>0?'+':'')+delta+'</b></div>'+cap(meaning+' 原任务比较组保持不变。')
-}
-function sensitivity(p,id,t){
- let r=stats(p,id).r;
- return '<div class="probe">'+btn(S.drop?'恢复全部样品':'暂时移除第 '+(id+1)+' 批',()=>{S.drop=!S.drop;draw()},'muted')+'<b>'+(S.drop?'剩余 10 批 r = '+r.toFixed(3)+'　变化 '+(r-t.r>0?'+':'')+(r-t.r).toFixed(3):'敏感性分析')+'</b></div>'+cap(S.drop?'虚线表示去掉橙色样品后重新拟合的结果。切换批次观察 r 的变化。判分始终采用全部 11 批。':'试试移除一个极端点，观察相关性是否稳定。')
-}
-function timelineCard(){
- const times=[['模型组',0,'造模结束时取样'],['自然恢复组',7,'同期随访'],['低、高剂量组',7,'干预 7 天'],['空白组',7,'健康参照']];
- return box('采样时间轴 · 两个观察截面','<div class="timeaxis"><span></span><b>第 0 天</b><b>第 7 天</b>'+times.map(([name,k,label])=>'<span>'+name+'</span><i class="'+(!k?'hit':'')+'">'+(!k?label:'起点')+'</i><i class="'+(k?'hit':'')+'">'+(k?label:'—')+'</i>').join('')+'</div>'+cap('每组 10 只。各组单独取样，两个时点来自不同动物。'))
-}
-
-
-const valves=[
-[0,'渗漉罐','初漉液','续漉液',['暂存','浓缩后并入','移出本批'],[0,1],'初漉液单独暂存。续漉液浓缩后并回，才能保留两段提取物。'],
-[0,'水蒸馏装置','蒸馏液','锅内水液',['水相精制','调配前暂存','移出本批'],[1,0],'蒸馏液留到调配时接回，锅内水液滤过后进入水相精制。'],
-[2,'半夏醇沉罐','上清液','沉淀',['回收乙醇','移出主线','合并入稠膏'],[0,1],'半夏支路保留上清液并回收乙醇。沉淀移出主线。'],
-[3,'甘草醇沉罐','上清液','沉淀',['送入囊壳','移出主线','浓缩成膏'],[2,1],'甘草支路取上清液浓缩成清膏。沉淀移出主线，囊壳单独准备。']
-];
-function valveLab(v){
- const [stage,tank,x,y,ways,solution,learning]=v,setting=S.valves||[];
- let a=[x,y].map((label,i)=>'<div class="valve '+(setting[i]!=null?'selected':'')+'"><div class="liquid l'+i+'">'+art('vial')+'<b>'+label+'</b></div><div class="tabs">'+ways.map((t,k)=>btn(t,()=>{let list=setting.slice();list[i]=k;update({valves:list})},k===setting[i]?'active '+(review()?'right':S.wrong&&k!==solution[i]?'error':''):'',review()?'disabled':'')).join('')+'</div></div>').join('');
- let lost=solution.findIndex((v,i)=>setting[i]!==v);
- const why=lost<0?'':([x,y][lost]+'流入“'+ways[setting[lost]]+'”，'+(lost===0?'规定去向缺少这路物料。':'分出的第二路去向有误。')+learning);
- let summary=[x,y].map((lab,i)=>lab+' → '+(ways[setting[i]]||'等待接管')).join('；');
- let cta=submit('开阀并验收',setting[0]!=null&&setting[1]!=null,()=>check(lost<0,pipes[j][1][S.pick]+'，'+summary,pipes[j][3][b],why));
- return board(tank+' · 分流',(j?btn('回看前一段',()=>jump(j-1),'link'):'')+box('设备已接通 · '+pipes[j][1][S.pick],'<div class="tank">'+(b<2?'<div class="twin"><div></div><div></div></div>':'<div class="tankglass"><i></i><i></i></div>')+'<div>'+a+'</div></div>')+hint('颜色和液位仅示意物流。'),'为两个出口各接一条去向。开阀后核对本段物料是否齐全。','<div class="selection">'+summary+'</div>',cta,'先看合流时需要哪一路，再决定另一股物料的去向。')
-}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&fluidFrame){fluidStop();save();draw()}})
 

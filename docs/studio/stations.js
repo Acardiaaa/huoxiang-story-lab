@@ -1,72 +1,77 @@
+"use strict";
+
+ function methodBook(){return '<details '+(S.lookup?'open':'')+' ontoggle="if(this.isConnected)S.lookup=this.open"><summary>翻阅药典 · 四种制剂含量测定对照</summary><table class="ref-table"><thead><tr><th>品种</th><th>指标峰</th><th>波长</th><th>单位</th></tr></thead><tbody>'+qc.map(([n,u,w],i)=>'<tr class="'+(i===b?'on':'')+'"><td>'+forms[i].slice(4)+'</td><td>'+n+'</td><td>'+w+' nm</td><td>'+u+'</td></tr>').join('')+'</tbody></table>'+cap('仅列本次考核项目。藿香正气口服液中，橙皮苷与厚朴酚类的检测波长各有规定。')+'</details>'
+}
+
 
 function quality(){
- const [marker,unit,wave,plates,name,limit,v1,v2]=qc[b],method=box('药典核对卡 · '+forms[b],'<div class="method"><span>'+marker+'峰</span><b>'+wave+' nm</b><span>理论板数 ≥ '+plates+'</span><b>'+unit+' '+name+' ≥ '+limit.toFixed(2)+' mg</b></div>'),from=cap(b===db.product?'来自制备台 · 两份教学模拟检测记录':'独立练习样品 · 可从上方切换剂型');
+ const [marker,unit,wave,limit,name,minimum,A,B]=qc[b],locked=review();
+ const N=S.N??Math.round(limit*.65),w=S.w??260;
+ let sample=S.loader?.[0],samples=['对照品','甲批','乙批'],readings=S.results||[];
+ const graph='<svg class="plot" viewBox="0 0 500 190"><defs><pattern id="grid" width="25" height="20" patternUnits="userSpaceOnUse"><path d="M0 0H25V20" fill="none" stroke="#41665f"/></pattern></defs><rect width="500" height="160" fill="url(#grid)"/><g id="waveform"></g><text x="4" y="180">0</text><text x="362" y="180">相对保留位置 →</text></svg>';
+ function paint(){
+ if(j===1){let confirm=document.querySelector(".submit");if(confirm&&!review())confirm.disabled=!(readings.includes(S.N??N)&&readings.some(x=>x<limit)&&readings.some(x=>x>=limit))}
+ let ww=j?wave:S.w??260,nn=j===1?S.N??N:j===2?R.steps[1]?.N??limit:limit,spread=10*Math.sqrt(limit/nn);
+ let response=115*Math.exp(-(((ww-wave)/17)**2)),vv=j===2&&sample?([0,A,B][sample]/minimum):1;
+ document.querySelector('#waveform').innerHTML=curve([[90,32,5],[210,response*vv,spread],[255,response*.61,spread*1.1],[410,28,10]],'#82ecbd');
+ document.querySelector('#lcd').textContent=ww+' nm　 /　N '+nn
+ }
+ handles.push(paint);
+ let instrument=screen('液相色谱仪　/　UV','<div class="scope"><div id="lcd"></div>'+graph+'</div>'+cap('模拟峰形 · 相对信号强度。色谱曲线用于观察变化，具体含量由独立的模拟检验记录提供。'));
  if(j===0){
- let ws=[253,283,284,294,340],units=['每粒','每袋','每 mL'];
- return board('设置液相检测通道',from+'<div class="instrument hplc">'+art('vial')+'<div><small>HPLC　/　UV</small><h3>'+marker+'　'+(ws[S.w]||'---')+' nm</h3><p>'+(units[S.u]||'选择报告单位')+'</p></div></div>'+box('待测项目',name+' · 以'+marker+'峰检查系统适用性'+methodBook())+hint('可查阅品种项下的含量测定，切换剂型后限度、指标和方法同步改变。'),'配置本品指定峰的检测波长，并匹配成品报告的计量单位。','<h3>检测波长 / nm</h3>'+options(ws,0,'w','tight')+'<h3>报告单位</h3>'+options(units,0,'u','tight'),submit('保存检测方法',S.w!=null&&S.u!=null,()=>{let why=forms[b]+'按'+marker+'峰核对 '+wave+' nm，含量单位为'+unit+'。';check(ws[S.w]===wave&&units[S.u]===unit,ws[S.w]+' nm，'+units[S.u],why,why)}),'检索具体品种的含量测定。需要时展开方法对照表，先核对指标成分。')
+ return sim('调谐检测器','目标成分为'+marker+'。转动波长调节器，观察信号变化，再按本品方法锁定检测波长。','<div class="dual">'+instrument+'<div class="paper">'+art('bottle')+'<h3>'+forms[b]+'</h3><p>'+(db.product===b?'制备台移交 · '+RLabel():'独立领取的练习样品')+'</p><p>报告项目　'+name+' / '+unit+'</p>'+methodBook()+'</div></div>',dial('w','检测波长',240,360,1,260,'nm',paint),commit('锁定方法',true,()=>check(S.w===wave,(S.w??260)+' nm',forms[b]+'检测'+marker+'使用 '+wave+' nm。','当前检测器设置与方法不一致。打开药典对照，核对本品及成分。')),'移动波长时信号响应实时变化。最终设定以品种项下方法为准。','点击调节条后可用方向键微调。')
  }
  if(j===1){
- let vals=[plates+340,plates-80,plates,plates-400],a=vals.map((_,i)=>'序列 '+'ABCD'[i]);
- return board('筛查检测序列',method+box('模拟仪器日志 · '+marker+'峰',bars(a,vals,S.pick)+efficiency(plates,marker))+from,'按理论板数要求，勾选可继续判读的两组序列。',options(a,2),selectStep(a,[0,2],'A 和 C 达到要求。理论板数恰好等于限度时也满足本项规定。','核对限度的等号。先筛查系统适用性，再看供试品含量。','签入序列',2),'某次测定的系统适用性存疑时，先复核仪器和方法。')
+ return sim('验证系统适用性','调节模拟柱效，让两个邻峰分开。用对照品试运行，记录一次低于限度和一次达到限度的峰形。','<div class="dual">'+instrument+'<div class="paper"><small>系统适用性 · '+marker+'峰</small><h3>理论板数 ≥ '+limit+'</h3>'+readings.map(r=>'<p>N = '+r+'　'+(r>=limit?'可用':'分离效率待复核')+'</p>').join('')+cap('固定峰位置时，峰宽随 N 增加而变窄。此处用 N 模拟柱效变化，实际 N 由色谱图测得。')+'</div></div>',dial('N','模拟柱效',limit*.4,limit*2,10,N,'',paint)+(locked?'':btn('对照品试运行',()=>run('扫描对照品',()=>update({results:[...new Set([...readings,S.N??N])]})),'muted')),commit('启用当前序列',readings.includes(N)&&readings.some(x=>x<limit)&&readings.some(x=>x>=limit),()=>check((S.N??N)>=limit,'N = '+readings.join('、')+'，启用 '+(S.N??N),'当前理论板数达到本项要求，进入样品检测。','当前 N 低于下限。恢复到达标设置，重新试运行。')),'试运行不计分。记录两个区域后，在满足限度的读数上启用序列。','首次启用序列计分。请保留两次不同柱效的测量。')
  }
- let choices=['甲批','乙批'],k=v1<limit?0:1;
- return board('签发单项复核单',method+box('模拟含量报告 · '+unit+' / mg',bars(choices,[v1,v2])+cap('两份结果均来自系统适用性达标序列。'))+from,'把低于该项限度的批次送入偏差调查。',options(choices),selectStep(choices,k,choices[k]+'低于 '+limit.toFixed(2)+' mg，进入复核。另一批满足本项要求，整批放行还需其余项目结果。','对比报告单位和下限，选择含量低于下限的批次。','送交复核'),'这里检查单项含量，完整放行需要综合全部质量标准。')
+ const go=sample!=null&&readings[0]!=null&&sample>0;
+ const feed=sink('loader',sample==null?'＋ 进样口':tube(sample,samples[sample]),id=>update({loader:[id??null],held:null}),'loadsocket');
+ return sim('序列进样与复核','先加载对照品，再分别进甲、乙两批。把低于限度的样品移入复核盒。','<div class="dual">'+instrument+'<div class="paper"><b>'+unit+' '+name+' ≥ '+minimum.toFixed(2)+' mg</b>'+samples.map((n,i)=>'<p>'+n+'　'+(readings[i]??'未检测')+'</p>').join('')+rack('flag',0,'复核盒　'+(samples[S.flag?.[0]]||'＋'),'loadsocket')+'</div></div>',samples.map((t,i)=>sourceObj(i,tube(i,t),'tubeobj')).join('')+feed+(locked?'':btn('进样',()=>{if(sample!==0&&!go)return toast('请先用对照品建立参照。');run('进样扫描',()=>{let arr=readings.slice();arr[sample]=['参照已建立',A+' mg',B+' mg'][sample];update({results:arr})})},'muted',sample==null?'disabled':'')),commit('移交复核盒',readings.filter(Boolean).length===3&&S.flag?.[0]!=null,()=>check(S.flag[0]===(A<minimum?1:2),'甲 '+A+'，乙 '+B+' mg，复核 '+samples[S.flag[0]],'本项含量低于限度的批次进入调查。另一批仍需核对其余质量项目。','核对每份样品的计量单位和下限，再移交偏低的一批。')),'点击或拖动下方试管到进样口，完成检测后再用同一试管移入复核盒。','各批含量均为模拟数据，限度来自课程所存药典条目。')
 }
-const pathway=['p38','ERK','JNK','IκBα','NF-κB'];
-function bins(items,labels,target,desc,why,cl=''){
- let v=S.bin||[];
- let group='<div class="sort '+cl+'">'+items.map((n,i)=>'<div><strong>'+n+'</strong><div class="tabs">'+labels.map((a,k)=>btn(a,()=>{let z=v.slice();z[i]=k;update({bin:z})},k===v[i]?'active '+(review()?'right':S.wrong&&k!==target[i]?'error':''):'',review()?'disabled':'')).join('')+'</div></div>').join('')+'</div>';
- return [group,submit('核对归类',items.every((_,i)=>v[i]!=null),()=>check(target.every((n,i)=>n===v[i]),items.map((n,i)=>n+' → '+labels[v[i]]).join(' / '),desc,why))]
+function RLabel(){return forms[b]+' · '+(db.runs['2-'+b]?.steps[5]?.log.at(-1)||'已成型')}
+function sorter(items,targets,truth,done,why,title,goal,footer=''){
+ const pos=S.pos||[];
+ let loose=order(items).filter(i=>pos[i]==null);
+ const card=i=>sourceObj(i,items[i],'paperbit');
+ const trays=targets.map((t,k)=>'<div class="basket">'+sink('bin'+k,'＋ '+t,i=>{if(i==null)return toast('先拿起一张标签');let a=pos.slice();a[i]=k;update({pos:a,held:null})},'drophead')+items.map((v,i)=>pos[i]===k?card(i):'').join('')+'</div>').join('');
+ let moveToBasket=()=>document.querySelectorAll('.basket').forEach(n=>{let dest=n.querySelector('.drophead');n.dataset.bin=dest.dataset.to});
+ handles.push(moveToBasket);
+ const ready=items.every((_,i)=>pos[i]!=null);
+ return sim(title,goal,'<div class="sortdesk"><div class="pending">'+(loose.map(card).join('')||'所有标签已放置，可移到另一栏调整。')+'</div><div class="baskets">'+trays+'</div></div>',footer+(review()?'':btn('重新铺开',()=>update({held:null,pos:[]}),'muted')),commit('封存图版',ready,()=>check(truth.every((v,i)=>v===pos[i]),items.map((t,i)=>t+' → '+targets[pos[i]]).join('，'),done,why)),'拖到相应栏位，或先点取一张标签，再点有加号的栏头。')
 }
+const proteinNames=['p38','ERK','JNK','IκBα','NF-κB'];
 function mechanism(){
- const ctx=hint('运动性热射病大鼠 · 藿香正气滴丸预干预 · 肠组织蛋白');
- if(!j){
- let [ch,cta]=bins(pathway,['MAPK','NF-κB 轴'],[0,0,0,1,1],'p38、ERK、JNK 属于 MAPK 家族。IκBα 是 NF-κB 的抑制蛋白。','留意 IκBα 与 NF-κB 的调控关系，也要区分通路归属与是否出现显著变化。');
- return board('整理信号通路',ctx+ch,'先按所属信号系统分类。点击每行的通路名，把五个检测对象分到两组。',box('归档进度',(S.bin||[]).filter(i=>i!=null).length+' / 5　已归类'),cta,'蛋白归入一个家族，并不意味着同一家族各成员变化一致。')
+ app.style.removeProperty("--gain");if(j===0&&S.film?.[0]!=null)handles.push(()=>paintFilm(S.gain??25));else if(j===1)handles.push(()=>showBand(S.cursor??1));
+ if(j===2)return sorter(proteinNames,['MAPK 变化','NF-κB 轴变化','另行标注'],[0,0,2,1,1],'p38、ERK 与 IκBα、NF-κB 的磷酸化变化支持通路关联。JNK 单独标注。因果必要性还需要额外证据。','按通路分配变化的节点，把模型比较缺乏显著差异的项目另放。','拼接信号图','用刚才观察的结果区分两条通路。把证据不足以标记逆转的信号单列。','模型对照差异未显著　'+R.steps[1]?.log.at(-1))
+ let film=S.film?.[0],names=['正常','模型','高剂量'],inPlace=film!=null;
+ let filmArt='<div class="film"><div><b>靶标</b>'+names.map(n=>'<b>'+n+'</b>').join('')+'</div>'+proteinNames.map((n,i)=>'<div><b>'+n+'</b>'+[.32,i===2?.32:.88,i===2?0:.4].map((op,k)=>op?'<i style="--shade:'+op+'"></i>':'<span>—</span>').join('')+'</div>').join('')+'</div>';
+ if(j===0){
+ return sim('观察磷酸化信号','把肠组织信号图版放上观片台，调节显示增益，让背景保持明亮且各条带都有层次。','<div class="dual">'+screen('透射观察台',sink('film',inPlace?filmArt:'＋ 装入图版',i=>update({held:null,film:[i??null]}),'filmholder'))+'<div class="paper">'+sourceObj(0,'<span class="mini-film"></span>热射病大鼠 · 图 5','filmobj')+'<p>质控标尺　<span id="contrast"></span></p>'+cap('图版以灰度示意论文报告的变化方向，空格表示该项未列入显著逆转结果。增益为教学显示参数。')+'</div></div>',dial('gain','显示增益',10,200,5,25,'%',paintFilm),commit('采集图版',inPlace,()=>{let k=S.gain??25;check(k>=80&&k<=110,k+'%','显示范围清晰。比较每一行的相对变化，条带只表达方向。','显示范围偏离教学标尺，请调节至“层次清晰”。')}),'调节至标尺提示层次清晰。示意图不用于灰度定量。','资料依据　Li 等，图 5。人工绘制的方向示意。')
  }
- let panel=box('磷酸化蛋白 / 总蛋白 · 文献图 5 方向摘要','<div class="protein"><b>靶标</b><b>模型 vs 正常</b><b>高剂量 vs 模型</b>'+pathway.map((n,i)=>'<b>'+n+'</b><span>'+(i===2?'差异未显著':'↑')+'</span><span>'+(i===2?'—':'↓')+'</span>').join('')+'</div>'+cap('— 表示该项未列入论文正文的显著逆转结果。'));
- let d=['干预伴随 MAPK 与 NF-κB 部分节点磷酸化下降','MAPK 全部分支在两组比较中同步改变','NF-κB 的变化是多器官保护的必要条件'];
- return j===1?board('定位例外信号',ctx+panel,'在 MAPK 家族中，选出缺少“模型显著升高、干预后降低”这一组证据的成员。',options(pathway.slice(0,3)),selectStep(pathway,2,'JNK 在模型与对照间的磷酸化差异未达显著。p38 与 ERK 的变化不能代表整个 MAPK 家族。','逐行对照两次比较。JNK 的模型对照结果与另两者不同。','标记例外')):board('给机制图加图注',ctx+panel,'仅根据这些组间变化，选定图注的结论强度。',options(d),selectStep(d,0,'检测结果支持两条通路部分节点与干预相关。必要性需要阻断、救援等额外因果证据。','检查 JNK 的例外以及研究是否测过通路必要性。','归档图注'))
+ return sim('比对模型与正常对照','逐行滑动读图尺，标记在模型与正常组之间缺少显著差异的那一行。','<div class="dual">'+screen('通路读片',filmArt)+'<div class="paper"><small>相对磷酸化 · 图 5 文字摘要</small><h3 id="signal"></h3><p id="compare"></p></div></div>',dial('cursor','读图尺',1,5,1,1,'行',showBand),commit('标记例外信号',true,()=>check(S.cursor===3,proteinNames[(S.cursor??1)-1],'JNK 的模型对照比较未达显著，区分家族归属和实际信号。','观察模型与正常组的比较。查找未出现显著升高的项目。')),'看右侧图注并核对两列强度。','示意条带不代表原始免疫印迹。')
 }
+function paintFilm(v){app.style.setProperty('--gain',v/100);document.querySelector('#contrast').textContent=v<80?'偏暗':v>110?'趋于饱和':'层次清晰'}
+function showBand(v){document.querySelectorAll('.film>div').forEach((el,i)=>el.classList.toggle('band',i===v));document.querySelector('#signal').textContent=proteinNames[v-1];document.querySelector('#compare').textContent=v===3?'模型与正常组之间的差异未达显著。':'相对正常组，模型升高。高剂量组相对模型下降。'}
 function indications(){
- if(!j){let [body,cta]=bins(patients.map(p=>p[0]+'　'+p[1]),['符合条目','证据另列'],[0,1,0,1],'记录 17 与 31 的证候和症状均与条目相合。其余记录需另据证候与研究资料研判。','逐项比较。'+patients.filter((_,i)=>S.bin?.[i]!==[0,1,0,1][i]).map(p=>p[2]).join(' '));
- return board('核对模拟门诊记录',body,'把能与药典“功能与主治”对应的两份记录分出，其余资料另列。',box('条目摘要','解表化湿，理气和中。关注外感风寒、内伤湿滞或夏伤暑湿所致感冒及相应胃肠表现。')+hint('教学模拟，仅核对文字范围。'),cta,'胃肠症状相似时，再核对证候和疾病背景。')}
- let [body,cta]=bins(['运动性热射病大鼠，血清 CK 与 ALT 等改变。','成人 IBS-D，口服液与安慰剂随机双盲比较，观察第 4 周充分缓解应答。','外感风寒等所致感冒，出现头痛昏重、胸膈痞闷、呕吐泄泻等。'],['药典主治','临床试验','动物研究'],[2,1,0],'成人 IBS-D 研究提供了特定人群的临床试验证据。药典主治与动物机制分别记录。','先看研究对象是人群、动物还是品种正文，再判断可写入的栏目。');
- return board('把证据放回出处',body,'为每一条证据选择归档位置。',box('研究简报','一项 212 人多中心试验报告，口服液组与安慰剂组第 4 周充分缓解应答率之差为 0.29（95% CI 0.14～0.43）。')+hint('PMID 41297321 · 特定受试人群及试验条件'),cta)
+ if(j===1)return sorter(['大鼠运动性热射病 · 血清损伤指标','212 名成人 IBS-D 受试者 · 充分缓解应答率','外感风寒等所致感冒及相应胃肠表现'],['临床试验','动物研究','药典主治'],[1,0,2],'不同材料分别归档。IBS-D 的临床试验有特定入组标准，药典主治范围以品种正文为准。','回看试验人群、动物模型和药典条目的区别。','整理三类证据','为研究报告贴上证据来源，分别存入三个档案盒。','口服液临床试验　PMID 41297321')
+ const id=S.case??0,seen=S.seen||[],m=S.marks||[],parts=patients[id][1].split(/[，。]/).filter(Boolean);
+ const cases=patients.map(([n],i)=>btn(n+(seen.includes(i)?' ✓':''),()=>update({case:i}),'muted '+(id===i?'active':''))).join('');
+ const pad='<div class="paper"><small>问诊室 · '+patients[id][0]+'</small><h3>就诊者自述</h3><p>'+parts[0]+'。</p>'+(seen.includes(id)?'<p>补充记录　'+parts.slice(1).join('，')+'。</p>':btn('追问伴随表现',()=>update({seen:[...seen,id]}),'muted'))+'</div>';
+ return sim('查阅模拟门诊记录','逐份打开记录，追问伴随表现。把与药典主治相合的两份记录盖章，保留其余材料供讨论。','<div class="dual">'+pad+'<div class="paper"><small>药典条目摘要</small><h3>解表化湿，理气和中</h3><p>核对外感风寒、内伤湿滞或夏伤暑湿所致感冒，结合头痛昏重、胸膈痞闷、脘腹胀痛、呕吐泄泻等表现。</p><div class="seals">'+m.map(i=>'<b>'+patients[i][0]+'</b>').join('')+'</div></div></div>',cases+btn(m.includes(id)?'撤章':'盖章归入',()=>update({marks:m.includes(id)?m.filter(k=>k!==id):[...m,id]}),'seal',seen.includes(id)&&!review()?'':'disabled'),commit('归档病例',seen.length===4&&m.length===2,()=>check(same(m,[0,2]),m.map(i=>patients[i][0]).join('、'),'记录 17 和 31 的证候与症状相合。临床试验和药典条目分别存档。',patients.filter((_,i)=>m.includes(i)!==[0,2].includes(i)).map(p=>p[2]).join(' '))),'每份记录都要追问，既要观察胃肠症状，也要检查辨证背景。','教学模拟 · 仅核对药典文字范围。')
 }
 function safety(){
- let items=['首次服用藿香正气水','出现瘙痒性皮疹','药师收到电话并登记','随访记录皮疹缓解'],time=['周二 08:00','周二 09:30','周二 10:00','周三 15:00'];
- let file=box('模拟来电记录 · PV-07','<p>“我是门诊药师秦某，工号 P07。昨天上午十点接到电话，有位患者说九点半起疹子、发痒。她早上八点第一次服用藿香正气水。今天下午三点回访时说皮疹缓解了。”</p>'+cap('登记时点为周三 16:00。人名、工号和事件均为虚构。'));
- if(!j){let v=S.seq||[],order=[1,3,0,2];return board('重建事件时间线',file+'<div class="timeline">'+time.map((t,i)=>'<div><b>'+t+'</b><span>'+(items[v[i]]||'待归入')+'</span></div>').join('')+'</div>','按先后顺序逐条点击事件。可在提交前撤回。','<div class="opts">'+order.map(k=>btn(items[k],()=>update({seq:[...v,k]}),'option',review()||v.includes(k)?'disabled':'')).join('')+'</div>'+(review()?'':btn('撤回上一步',()=>update({seq:v.slice(0,-1)}),'link')),submit('锁定时间线',v.length===4,()=>check(v.every((a,i)=>a===i),v.map(i=>items[i]).join(' → '),'首次服用早于皮疹出现，药师接报时间晚于发生时间。先后关系是评价线索。','先区分昨天用药和发疹的时刻，再放置电话和随访。')),'接报、发病和回访是三个时间点。')}
+ let events=['首次服药','出现皮疹','药师接报','随访缓解'],times=['周二 08:00','周二 09:30','周二 10:00','周三 15:00'],pos=S.time||[];
+ let chat='<div class="paper"><small>周三 16:00　/　药师 P07</small><h3>模拟来电 · PV-07</h3><p>昨天上午十点我接到电话。患者说她九点半开始起疹子、发痒。早上八点第一次服用藿香正气水。今天下午三点回访，皮疹已经缓解。</p></div>';
+ if(!j)return sim('还原事件记录','从来电中提取时间，把四个事件拖到值班日志对应的时刻。','<div class="dual">'+chat+'<div class="paper">'+times.map((t,i)=>rack('time',i,t+'　'+(events[pos[i]]||'＋'),'loadsocket')).join('')+'</div></div>',[1,3,0,2].map(i=>sourceObj(i,events[i],'paperbit '+(pos.includes(i)?'used':''))).join(''),commit('登记时间线',pos.filter(i=>i!=null).length===4,()=>check(events.every((_,i)=>pos[i]===i),pos.map((k,i)=>times[i]+events[k]).join('，'),'用药早于症状出现，接报时点另记。时间先后提供关联线索。','请对照周三的回访时间，将服药、发疹和接报分开记录。')),'按药师来电时的日期区分今天和昨天。')
+ const labels=['就诊标识','报告者','怀疑药品','发生事件'],values=['OP-17','P07','藿香正气水','瘙痒性皮疹'];
  if(j===1){
- let labels=['就诊流水号','药品批号','并用药清单','处理经过'];
- return board('确认个例四要素',file+box('报告草稿','报告者　药师 P07<br>患者　某患者<br>怀疑药品　藿香正气水<br>事件　瘙痒性皮疹'),'从接诊系统补取哪条信息，能使缺失的最低报告要素变得可识别？',options(labels),selectStep(labels,0,'模拟就诊流水号 OP-17 可关联到具体患者。批号、并用药、处置和转归也应尽量补充。','四要素是可识别患者、可识别报告者、怀疑药品和事件。先定位缺失要素。','补齐报告'))
+ const fields=S.fields||[],got=S.asked||[];
+ const topics=['查询就诊单','核实报告者','查药品包装','追问事件'];
+ return sim('追访并补全个例','查阅接诊资料，将查到的原始信息拖入个例报告的对应字段。','<div class="dual"><div class="paper">'+[2,0,3,1].map(i=>'<div class="labelrow">'+btn(topics[i],()=>update({asked:[...got,i]}),'muted',got.includes(i)?'disabled':'')+(got.includes(i)?sourceObj(i,values[i],'paperbit'):'')+'</div>').join('')+'</div><div class="paper"><small>个例报告　PV-07</small>'+labels.map((n,i)=>rack('fields',i,n+'　'+(values[fields[i]]||'＋'),'loadsocket')).join('')+'</div></div>','已录入 '+fields.filter(x=>x!=null).length+' / 4',commit('核对四要素',fields.filter(x=>x!=null).length===4,()=>check(labels.every((_,i)=>fields[i]===i),labels.map((n,i)=>n+' '+values[fields[i]]).join('，'),'四要素已补全。个例可追溯到具体患者、报告人、怀疑药品和事件。','OP 为就诊单标识，P 为报告药师编号。请重新核对四个字段。')),'个例四要素的作用是确保报告中的患者、报告者、药品和事件都可识别。')
  }
- let a=['服药后出现皮疹，按疑似事件记录并跟进','皮疹缓解，因果关系判为肯定','说明书已列皮疹，个例归入已证实反应'];
- return board('复核报告用语',file+box('核对记录','门诊流水号 OP-17 · 说明书范本列有皮疹、瘙痒。并用药、既往过敏史及具体处置情况待补充。'),'在当前信息下，选择合适的报告摘要。',options(a),selectStep(a,0,'该事件有时间关联，需补问并用药、既往过敏史和处置情况。记录为疑似事件，继续随访。','说明书信息反映既往报告，个体因果评价还要核对其他解释。','封存模拟报告'),'这里只生成课堂记录，实际报告由相应责任主体按规定办理。')
+ const notes=['并用药','既往过敏史','处置经过','用药时间','症状转归'],flags=S.flags||[];
+ return sim('签发随访任务','标记三项仍缺资料的字段，自动生成下一次随访清单。','<div class="dual">'+chat+'<div class="paper"><small>OP-17　/　疑似不良反应</small><h3>待补资料</h3>'+notes.map((t,i)=>btn((flags.includes(i)?'✓ ':'＋ ')+t,()=>update({flags:flags.includes(i)?flags.filter(k=>k!==i):[...flags,i]}),flags.includes(i)?'active':'muted',review()?'disabled':'')).join('')+'</div></div>','下次随访　'+flags.map(i=>notes[i]).join('、'),commit('保存模拟报告',flags.length===3,()=>check(same(flags,[0,1,2]),flags.map(i=>notes[i]).join('、'),'用药后出现皮疹，按疑似事件记录。仍需追访并用药、既往过敏史和处置经过。时间关联不足以确认因果。','对照来电记录，剔除已知的时间信息和转归。')),'随访仅针对个例中尚缺的信息。','本报告仅保存在本机，不发送给监管部门。')
 }
+route()
 
 
-
-function methodBook(){
- return '<details '+(S.lookup?'open':'')+' ontoggle="if(this.isConnected)S.lookup=this.open"><summary>翻阅药典 · 四种制剂含量测定对照</summary><table class="ref-table"><thead><tr><th>品种</th><th>指标峰</th><th>波长</th><th>单位</th></tr></thead><tbody>'+qc.map(([n,u,w],i)=>'<tr class="'+(i===b?'on':'')+'"><td>'+forms[i].slice(4)+'</td><td>'+n+'</td><td>'+w+' nm</td><td>'+u+'</td></tr>').join('')+'</tbody></table>'+cap('仅列本次考核项目。藿香正气口服液中，橙皮苷与厚朴酚类的检测波长各有规定。')+'</details>'
-}
-
-function efficiency(plates,marker){
- const N=S.N??plates,lo=Math.floor(plates*.4),hi=plates*2;
- handles.push(()=>{
- const input=document.querySelector('#plates');if(!input)return;
- function trace(){
- const n=+input.value;S.N=n;save();
- const width=1100/Math.sqrt(n);
- let d=Array.from({length:501},(_,i)=>i+','+(99-84*Math.exp(-.5*((i-226)/width)**2)-54*Math.exp(-.5*((i-274)/width)**2))).join(' ');
- document.querySelector('#trace').setAttribute('points',d);
- document.querySelector('#readN').textContent=n+' · '+(n>=plates?'达到下限':'低于下限');
- }
- input.oninput=trace;trace();
- });
- return '<details class="trial" '+(S.tryN?'open':'')+' ontoggle="if(this.isConnected)S.tryN=this.open"><summary>自由试验 · 改变理论板数，观察峰形</summary><svg class="simtrace" viewBox="0 0 500 105"><polyline id="trace" fill="none" stroke="#25765b" stroke-width="2.4"/></svg><div class="calc"><label for="plates">理论板数</label><input id="plates" type="range" min="'+lo+'" max="'+hi+'" step="10" value="'+N+'"><b id="readN"></b></div>'+cap('教学模拟 · 固定保留时间和峰高，峰宽按理论板数平方根的倒数变化。观察相邻峰的重叠。滑块不改变上方序列的实测设定。')+'</details>'
-}
-
-
-route();
