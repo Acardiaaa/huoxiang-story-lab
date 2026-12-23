@@ -145,7 +145,7 @@ const extraction = (() => {
     }).join('');
     const next=ok?practice()?btn('独立测试',()=>{context().mode='exam';enter(b)},'primary'):
       btn('前往质量标准',()=>{db.product=b;db.active[3]=b;go(3)},'primary'):'';
-    handles.push(()=>finale(rank));
+    handles.push(()=>{finale(rank);cue('.brew-actions .primary')});
     return '<section class="brew-end '+rank+'" data-ending="'+rank+'"><div class="brew-film"><canvas width="1040" height="430" aria-label="'+short+'"></canvas><div><small>'+gift()+'成绩　'+(practice()?'本轮仅供练习':'课程已记 '+earned(2)+' / 20 分')+'</small><h2>'+short+'</h2><strong>'+n+' <i>/ 20</i></strong><p>'+summary+'</p></div></div>'+
       '<div class="brew-actions">'+btn('重播动画',()=>{halt();finale(rank)},'muted','data-rewatch')+btn('再来一轮',replay,ok?'muted':'primary','data-retry')+next+'</div>'+detail+'</section>';
   }
@@ -237,6 +237,7 @@ const extraction = (() => {
     return head()+'<div class="ex-room">'+navBar()+body+'</div>';
   }
   function reviewCard() {
+    handles.push(()=>cue('.ex-review .primary'));
     const credit=S.legacy&&practice()?'上版练习记录':gift()+'得分 '+pointsFor(S,j)+' / '+score[j]+' 分';
     return '<section class="finish ex-review"><small>'+modeName()+'　'+credit+'</small><h2>✓ '+names[j]+'</h2><p class="ex-result">'+S.explain+'</p>'+
       (S.log||[]).map(line=>'<p class="'+(/^[×△]/.test(line)?'ex-old':'')+'">'+esc(line)+'</p>').join('')+
@@ -407,28 +408,54 @@ const extraction = (() => {
       const v=valves[b];
       if(S.amounts.every(value=>value===100)) return '两路已收齐，封存后可继续下一步。';
       if(S.amounts[S.feed]>=100)return '当前出口已排空。点另一出口，再点接收瓶。';
-      if(S.amounts[S.feed]>0)return '当前管路已连接。点“继续输送”接着收液。';
+      if(S.routes[S.feed]!=null)return '当前管路已连接。点“继续输送”接着收液。';
       return practice()?'点“'+v[4][v[5][S.feed]]+'”接收'+v[S.feed+2]+'。'+v[6]:'已选中'+v[S.feed+2]+'，点接收瓶开泵。';
     }
     if(S.stage==='run')return S.faults?.time?.text|| (practice()?guide[b][j]:'留意设备状态，等出料后接收。');
     const q=config.weighing?null:config.q;
-    return practice()?(S.device===config.expected?'物料已就位。':'点“'+equipment[j][config.expected]+'”整盘投料。')+(q?q[0]+'参考 '+rangeText(q)+'。':'')+guide[b][j]:
-      '点设备投入整盘物料，启动前可以换机。'+(q?'核对'+q[0]+'后启动。':'');
+    if(S.device==null)return practice()?'点“'+equipment[j][config.expected]+'”整盘投料。'+guide[b][j]:'选择一台设备，整盘投料。开机前可更换设备。';
+    if(q&&!S.settingChecked){
+      const time=['h','min'].includes(q[5]);
+      return (time?'点选时长，或拖动滑块微调。':'调节'+q[0]+'，可用加减键微调。')+(practice()?q[0]+'参考 '+rangeText(q)+'。':'')+'确认后点“开机”。';
+    }
+    return '已选“'+equipment[j][S.device]+'”。'+(practice()&&q?q[0]+'参考 '+rangeText(q)+'。':'')+'核对后点“开机”。';
+  }
+  // Move one shared cue between the controls. Only practice identifies the right answer.
+  function cue(selector, reveal=false){
+    const room=app.querySelector('.ex-room');
+    if(!room)return;
+    const targets=selector?[...room.querySelectorAll(selector)].filter(el=>!el.disabled):[];
+    room.querySelectorAll('.brew-cue').forEach(el=>{
+      if(!targets.includes(el))el.classList.remove('brew-cue');
+    });
+    targets.forEach(el=>el.classList.add('brew-cue'));
+    if(!reveal||!targets.length)return;
+    const dest=targets[0].closest('.brew-adjust,.ex-controls')||targets[0];
+    requestAnimationFrame(()=>{
+      if(!dest.isConnected||!targets[0].classList.contains('brew-cue'))return;
+      const r=dest.getBoundingClientRect();
+      if(r.bottom>innerHeight||r.top<0)dest.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    });
+  }
+  function setupCue(config){
+    if(S.device==null||(S.wrong&&S.device!==config.expected)){
+      cue(S.wrong?'[data-device]:not(.fault)':'[data-device]');
+    }else if(config.q&&!config.weighing&&(!S.settingChecked||S.wrong)){
+      cue('.brew-adjust .brew-time,.brew-adjust .ex-tune',true);
+    }else cue('[data-start]',true);
   }
   function setup(config){
     const q=config.weighing?null:config.q;
     const chosen=S.device!=null;
     const table=config.items.map((name,i)=>'<div class="brew-herb" style="--i:'+i+'">'+material(name)+'<b>'+name+
       (config.weighing&&name==='干姜'?' '+S.setting.toFixed(1)+'g':'')+'</b></div>').join('');
-    const tray='<div class="brew-tray '+(chosen?'loaded':'')+'"><div class="brew-caption">'+(chosen?'已选设备':S.prepared?'备料就绪':'本批物料')+
+    const tray='<div class="brew-tray '+(chosen?'brew-loaded':'')+'"><div class="brew-caption">'+(chosen?'已选设备':S.prepared?'备料就绪':'本批物料')+
       ' · '+config.items.length+' 份</div><div class="brew-slots">'+table+'</div></div>';
     const devices=pipes[j][1].map((label,i)=>{
       const pick=S.device===i;
-      const mark=S.wrong&&pick&&config.expected!==i?' fault':pick?' selected':practice()&&config.expected===i?' suggest':'';
+      const mark=S.wrong&&pick&&config.expected!==i?' fault':pick?' brew-picked':'';
       return btn(machine(sprites[j][i])+'<b>'+equipment[j][i]+'</b><small>'+label+'</small>',()=>{
-
-
-        update({device:i});
+        update({device:i,settingChecked:false});
         const dst=app.querySelector('[data-device="'+i+'"] .brew-art');
         if(!dst||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
         const to=dst.getBoundingClientRect();
@@ -455,7 +482,27 @@ const extraction = (() => {
       app.querySelector('[data-minus]').onclick=()=>increment(-1);
       app.querySelector('[data-plus]').onclick=()=>increment(1);
     });
-    const allocation=chosen&&S.device===config.expected?b===0&&j===0?'四味分入四根渗漉柱':config.bins.map(bin=>bin.items.join('、')+' → '+bin.label).join('　'):
+    handles.push(()=>{
+      setupCue(config);
+      const slider=app.querySelector('#dialsetting');
+      if(!slider)return;
+      const syncTime=()=>app.querySelectorAll('[data-hours]').forEach(el=>{
+        el.setAttribute('aria-pressed',String(Number(slider.value)===Number(el.dataset.hours)));
+      });
+      syncTime();
+      const confirmSetting=()=>{
+        syncTime();
+        if(!chosen||(S.device!==config.expected&&S.wrong))return;
+        S.settingChecked=true;
+        const header=app.querySelector('.ex-guide span');
+        if(!S.wrong)header.textContent=stepHint(config);
+        setupCue(config);
+        save();
+      };
+      slider.addEventListener('input',confirmSetting);
+      slider.addEventListener('click',confirmSetting);
+    });
+    const allocation=practice()&&chosen&&S.device===config.expected?b===0&&j===0?'四味分入四根渗漉柱':config.bins.map(bin=>bin.items.join('、')+' → '+bin.label).join('　'):
       chosen?pipes[j][1][S.device]:'点设备　·　整盘投料';
     return '<div class="brew-game">'+tray+'<div class="brew-units">'+devices+'</div></div>'+
       '<section class="ex-adjust brew-adjust"><strong>'+allocation+'</strong>'+
@@ -597,7 +644,11 @@ const extraction = (() => {
     toggle.disabled=value>=100;
     const release=app.querySelector('[data-release]');
     release.textContent=(value>=100?'':'快进并')+(valves[b][0]===j?'分收':j===5?'交单':'出料');
-    if(value>=100)release.classList.add('ex-next');
+    const next=value<100&&!timer?'[data-play]':'[data-release]';
+    if(tank.dataset.next!==next){
+      tank.dataset.next=next;
+      cue(next,true);
+    }
   }
   function play(){
     if(timer){halt();save();paintRun();return}
@@ -701,6 +752,9 @@ const extraction = (() => {
       redrawPipes=new ResizeObserver(paint);
       redrawPipes.observe(app.querySelector('.ex-flow'));
       paint();
+      const next=done?'[data-seal]':S.amounts[feed]>=100?'[data-port="'+(1-feed)+'"]':
+        active!=null?'[data-pump]':practice()?'[data-jar="'+v[5][feed]+'"]':'[data-jar]';
+      cue(next,true);
     });
     function pump() {
       if(timer){draw();return}
@@ -710,7 +764,9 @@ const extraction = (() => {
         S.routes=routes;
         return mistake(v[feed+2]+'误接至“'+v[4][active]+'”，已停泵。'+v[6],'route');
       }
+      cue(null);
       app.querySelector('[data-pump]').textContent='暂停输送';
+      app.querySelector('.ex-guide span').textContent='正在输送'+v[feed+2]+'，收齐后自动切换。';
       animate(delta=>{
         S.amounts[feed]=Math.min(100,S.amounts[feed]+delta/9);
         if(S.amounts[feed]>=100) {
@@ -747,6 +803,10 @@ const extraction = (() => {
       S.log.push('模拟相对密度 '+S.samples.map(x=>x.toFixed(2)).join(' → '));
       seal(config);
     };
+    handles.push(()=>{
+      const more=last?'[data-back]':'[data-concentrate]';
+      cue(!fresh?'[data-weigh]':practice()?(good?'[data-stop]':more):more+',[data-stop]',true);
+    });
     const instruction=!fresh?'请点“取样测定”，查看本段的读数。':
       practice()?advice:'对照本品工艺要求，决定下一步。';
     const panel='<div class="ex-density"><div class="ex-monitor"><b>'+label+
@@ -755,7 +815,7 @@ const extraction = (() => {
       '<div class="ex-concentrator" style="--tone:'+['#db993c','#c18331','#a76523','#84441b','#683315'][n]+'">'+
       glass(85-n*13)+'<b>浓缩罐</b></div></div>';
     return '<div class="ex-surface">'+panel+'</div><div class="ex-controls">'+
-      (!fresh?btn('取样测定',takeSample,'muted ex-next','data-weigh'):'')+
+      (!fresh?btn('取样测定',takeSample,'muted','data-weigh'):'')+
       (last?btn('回到上次留样',rewind,'muted','data-back'):btn('浓缩并取样',advance,'muted','data-concentrate '+(fresh?'':'disabled')))+
       '<span role="status">'+instruction+'</span>'+btn(practice()?'结束浓缩':'结束并验收',stop,'primary','data-stop '+(fresh?'':'disabled'))+'</div>';
   }
@@ -776,7 +836,8 @@ const extraction = (() => {
     };
     handles.push(()=>{
       const slider=app.querySelector('#dialsetting');
-      if(!slider) return;
+      if(!slider){cue('[data-tare]',true);return}
+      showMassCue(mass);
       function trim(direction){
         direction>0?slider.stepUp():slider.stepDown();
         slider.dispatchEvent(new Event('input'));
@@ -785,9 +846,14 @@ const extraction = (() => {
       app.querySelector('[data-minus]').onclick=()=>trim(-1);
       app.querySelector('[data-plus]').onclick=()=>trim(1);
     });
+    function showMassCue(v){
+      const ready=practice()?v>=q[6]&&v<=q[7]:v>0&&!S.wrong;
+      cue(ready?'[data-move]':'.ex-weight .ex-tune');
+    }
     const change=value=>{
       app.querySelector('[data-net]').textContent=value.toFixed(1);
       app.querySelector('[data-move]').disabled=value<=0;
+      showMassCue(value);
       app.querySelector('.ex-load').style.setProperty('--portion',Math.sqrt(value/18));
     };
     const instrument='<div class="ex-balance"><div class="ex-load" style="--portion:'+Math.sqrt(mass/18)+'">'+iconTile(7)+'</div>'+
