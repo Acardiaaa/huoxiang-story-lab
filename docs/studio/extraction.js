@@ -33,14 +33,13 @@ const extraction = (() => {
   const getRun = i => practice() ? context().practice[i] : db.runs[runKey(i)];
   const modeName = () => practice() ? '学习模式' : '测试模式';
   function pause() {
-    cancelAnimationFrame(timer);
-    timer = 0;
+    halt();
     redrawPipes?.disconnect();
     redrawPipes = null;
   }
   window.addEventListener('pagehide', () => { if (timer) {pause(); save()} });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && timer) draw();
+    if (document.hidden && timer && j<6) draw();
   });
   function open(i) {
     db.extract ??= {mode:'study',practice:{},desk:true};
@@ -50,6 +49,10 @@ const extraction = (() => {
     R = shelf[key] ??= {steps:[],live:{},ready:true};
     j = R.pos ?? R.steps.length;
     R.steps.forEach((step,n)=>{
+      if(step.points==null){
+        step.legacy=true;
+        step.points=practice()?score[n]:(db.credit['2.'+n]??score[n]);
+      }
       if(step.products) return;
       step.products=n===5?[forms[b]]:inventories[b][n];
       step.used=R.steps.slice(0,n).flatMap(t=>t.products).filter(name=>
@@ -61,7 +64,14 @@ const extraction = (() => {
     if (!R.live.version && !R.live.stage && !R.live.fill) {
       R.live = {version:1, log:R.live.log || [], wrong:R.live.wrong};
     }
-    R.live.version = 1;
+    if(R.live.version!==2){
+      if(!R.live.stage) {delete R.live.fill;delete R.live.held;delete R.live.wrong}
+      R.live.version=2;
+    }
+    if(!practice()&&!context().best&&earned(2)>0){
+      const previous=Object.entries(db.runs).find(([k,v])=>k.startsWith('2-')&&v.steps.length===6);
+      if(previous)context().best={total:earned(2),form:+previous[0].slice(2),steps:structuredClone(previous[1].steps)};
+    }
     draw();
   }
   function iconTile(index) {
@@ -85,21 +95,21 @@ const extraction = (() => {
   }
   function desk() {
     const intro = practice()
-      ? '跟着秦老师分料、收液、判断浓缩终点。练习可重做，单独保存进度，不计入成绩。'
-      : '独立分料、设定设备、控制终点和转移物料。六步共 20 分，首次验收计分，换工单沿用原分。';
-    return '<section class="ex-desk"><div class="ex-hero"><small>第三幕　提取工艺研究</small><h2>接一份制备工单</h2>'+
-      modeSelector()+'<p>'+intro+'</p></div><div class="ex-orders">'+forms.map((form,i)=>{
+      ? '点设备投料，调好参数再开机。秦老师会带你分收药液、判断浓缩终点。练习单独存档。'
+      : '独立制备一批样品。六段共 20 分，按操作分项计分，完整工单取最高分。';
+    return '<section class="ex-desk"><div class="ex-hero"><small>第三幕　提取工艺研究</small><h2>本草制备工坊</h2>'+
+      modeSelector()+'<p>'+intro+'</p>'+btn('查看计分与结局',rules,'brew-rules')+'</div><div class="ex-orders">'+forms.map((form,i)=>{
         const run = getRun(i);
         const status = run?.steps.length||0;
-        const started = status || run?.live.zeroed || run?.live.stage || run?.live.fill || run?.live.device != null;
+        const started = status || run?.live?.stage || run?.live?.zeroed || run?.live?.fill || run?.live?.device != null || run?.live?.setting!=null;
         return btn(iconTile(i+12)+'<strong>'+form+'</strong><span>'+orders[i]+'</span><b>'+
-          (status===6?'查看批记录':started?'继续制备　'+status+'/6':'领取工单')+'　→</b>',()=>enter(i),'ex-order','data-order="'+i+'"');
+          (status===6?'查看结局':started?'继续制备　'+status+'/6':'领取工单')+'　→</b>',()=>enter(i),'ex-order','data-order="'+i+'"');
       }).join('')+'</div></section>';
   }
   function navBar() {
-    return '<div class="ex-meta"><h2>'+forms[b]+'</h2>'+modeSelector()+
+    return '<div class="ex-meta"><h2>'+forms[b]+'</h2>'+badge()+modeSelector()+
       btn('换工单',()=>chooseMode(context().mode),'muted')+
-      btn('批记录',batchRecord,'muted')+'</div><nav>'+names.map((name,i)=>
+      btn('批记录',batchRecord,'muted')+(j<6?btn('重来',replay,'muted brew-reset','data-reset'):'')+'</div><nav>'+names.map((name,i)=>
         btn('<b>'+(i<R.steps.length?'✓':i+1)+'</b>'+name,()=>jump(i),i===j?'at':'',i>R.steps.length?'disabled':'')
       ).join('')+'</nav>';
   }
@@ -109,37 +119,128 @@ const extraction = (() => {
   }
   function batchRecord() {
     modal(forms[b]+'　'+modeName(),()=>'<p>本批暂存　'+(stored(R.steps.length).join('、')||'空')+'</p>'+
-      R.steps.map((step,i)=>'<h3>'+names[i]+'</h3><p>'+esc(step.log.join(' → '))+'</p><p>'+step.explain+'</p>').join('')+
+      R.steps.map((step,i)=>'<h3>'+names[i]+'</h3><p>'+esc((step.log||[]).join(' → '))+'</p><p>'+step.explain+'</p>').join('')+
       (S?.log?.length && !review() && j<6?'<h3>本段操作</h3><p>'+esc(S.log.join(' → '))+'</p>':''));
   }
-  function replay() {
-    modal('重新制备这份工单？',()=>'<p>本工单的操作记录将重新开始。首次测试成绩保留。</p>'+
-      mbtn('重新制备',()=>{
-        sheet.close();
-        if(practice()) delete context().practice[b];
-        else delete db.runs[runKey(b)];
-        enter(b);
-      },'primary'));
+  function replay(){
+    const reset=()=>{
+      if(sheet.open)sheet.close();
+      if(practice())delete context().practice[b];
+      else delete db.runs[runKey(b)];
+      enter(b);
+    };
+    if(R.steps.length===6)return reset();
+    modal('重新接这张工单？',()=>'<p>清空当前工单的本轮操作，保留已结算的最高成绩。</p>'+mbtn('重新制备',reset,'primary'));
   }
-  function completed() {
-    const text=practice()?'六段练习完成。可切换到测试模式，独立完成工单。':'本章得分 '+earned(2)+' / 20　已送至质量标准台。';
-    return '<section class="finish"><div class="ex-finished">'+iconTile(12+b)+'<div><h2>'+forms[b]+'已成型</h2><p>'+text+'</p></div></div>'+
-      R.steps.map((step,i)=>btn('<b>'+num(i)+'　'+names[i]+'</b><span>'+step.explain+'</span><em>回看</em>',()=>jump(i),'recap')).join('')+
-      '<div class="footbuttons">'+btn('重新制备',replay,'muted')+
-      (practice()?btn('进入本工单测试',()=>{context().mode='exam';enter(b)},'primary'):btn('前往质量标准',()=>go(3),'primary'))+'</div></section>';
+  function completed(){
+    if(practice()&&R.steps.some(v=>v.legacy)) return '<section class="finish"><h2>上版练习已完成</h2><p>原操作记录已保留。再来一轮，体验新版计分与动画。</p>'+btn('查看批记录',batchRecord,'muted')+btn('再来一轮',replay,'primary','data-retry')+'</section>';
+    const n=roundScore(),rank=grade(n);
+    const ok=rank!=='retry',perfect=rank==='gold';
+    const short=perfect?'完美交付':ok?'完成制备 · 有待改进':'工单退回 · 再试一轮';
+    const summary=perfect?'六段操作均符合本次工单。':ok?'样品已装盒。查看标记的工序，下一轮试试满分。':'本轮未达 12 分，样品留在返工台。查看操作记录后重新制备。';
+    const detail=R.steps.map((v,i)=>{
+      const p=pointsFor(v,i);
+      const reason=Object.values(v.faults||{}).map(f=>f.text).join(' ');
+      return btn('<b>'+num(i)+' '+names[i]+'</b><span>'+esc(reason||v.explain)+'</span><em>'+p+' / '+score[i]+'　›</em>',()=>jump(i),'recap '+(p===score[i]?'':'miss'),'data-look="'+i+'"');
+    }).join('');
+    const next=ok?practice()?btn('独立测试',()=>{context().mode='exam';enter(b)},'primary'):
+      btn('前往质量标准',()=>{db.product=b;db.active[3]=b;go(3)},'primary'):'';
+    handles.push(()=>finale(rank));
+    return '<section class="brew-end '+rank+'" data-ending="'+rank+'"><div class="brew-film"><canvas width="1040" height="430" aria-label="'+short+'"></canvas><div><small>'+gift()+'成绩　'+(practice()?'本轮仅供练习':'课程已记 '+earned(2)+' / 20 分')+'</small><h2>'+short+'</h2><strong>'+n+' <i>/ 20</i></strong><p>'+summary+'</p></div></div>'+
+      '<div class="brew-actions">'+btn('重播动画',()=>{halt();finale(rank)},'muted','data-rewatch')+btn('再来一轮',replay,ok?'muted':'primary','data-retry')+next+'</div>'+detail+'</section>';
   }
+  function finale(rank){
+    const canvas=app.querySelector('.brew-film canvas'),ctx=canvas.getContext('2d');
+    const gold=rank==='gold',failed=rank==='retry';
+    const limit=gold?3.35:2.65;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const particles=Array.from({length:55},(_,i)=>kontra.Sprite({context:ctx,x:260,y:134,dx:Math.sin(i*2.4)*(2+i%8),dy:-3-i%9,ddy:.2,width:5+i%5,height:4+i%3,color:['#ffda73','#fff6bf','#f88952','#72e2c4'][i%4],rotation:i}));
+    let t=0;
+    function box(x,y,w,h,r,color,line){
+      ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=color;ctx.fill();
+      if(line){ctx.lineWidth=2;ctx.strokeStyle=line;ctx.stroke()}
+    }
+    function star(x,y,r,on){
+      ctx.beginPath();
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI/5-Math.PI/2,s=r*(i%2?.5:1);
+        ctx.lineTo(x+Math.cos(a)*s,y+Math.sin(a)*s);
+      }
+      ctx.closePath();ctx.fillStyle=on?'#ffcd57':'#28483f';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=on?'#fff4ac':'#89a497';ctx.stroke();
+    }
+    function text(str,x,y,size,color){
+      ctx.fillStyle=color;ctx.font='bold '+size+'px Arial, "Microsoft YaHei", sans-serif';ctx.textAlign='center';ctx.fillText(str,x,y);
+    }
+    const sat=x=>Math.min(1,Math.max(0,x));
+    function paint(){
+      ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,520,215);
+      const glow=ctx.createRadialGradient(260,107,12,260,107,218);
+      glow.addColorStop(0,gold?'#ffdc8966':failed?'#ef806844':'#ffdb8a33');glow.addColorStop(1,'#ffffff00');
+      ctx.fillStyle=glow;ctx.fillRect(0,0,520,215);
+      box(22,169,476,25,12,'#18312f','#b29a70');
+      for(let k=0;k<20;k++)box(29+k*23+((Math.min(t,1)*70)%23),174,10,14,5,'#80968a');
+      const arrive=1-(1-sat(t/.95))**3;
+      const out=failed?sat((t-1.23)/.87):0;
+      const x=260-(1-arrive)*365-out*386;
+      ctx.save();ctx.translate(x,168);
+      box(-92,-43,184,42,4,'#946138','#f3c783');
+      for(let i=-1;i<=1;i++){
+        const shift=sat((t-.16*(i+1))/.55);
+        ctx.save();ctx.translate(i*49,-20-(1-shift)*110);
+        if(b<2){
+          box(-11,-74,22,27,4,'#82451f');box(-15,-80,30,15,4,b?'#e8ece2':'#e2b350','#553f2f');
+          box(-19,-56,38,61,9,b?'#c47329':'#663922','#563d28');box(-18,-41,36,27,3,'#fff3d5');
+          box(-14,-48,4,35,2,'#ffffff68');text('正',0,-22,15,'#1c6351');
+        }else{
+          box(-21,-62,42,60,5,'#f1deb7','#90714a');
+          for(let u=0;u<3;u++)for(let l=0;l<2;l++)box(-17+l*19,-56+u*16,b===3?15:11,11,5,b===3?'#ab3f1c':'#553621');
+        }
+        ctx.restore();
+      }
+      box(-99,-32,198,32,5,'#c48d4c','#f2c389');box(-81,-28,162,24,3,'#ffedc7');text(forms[b],0,-11,15,'#5a3923');
+      ctx.restore();
+      if(t>.75&&!failed){
+        for(let i=0;i<3;i++){
+          const d=sat((t-.76-i*.25)/.38);
+          star(195+65*i,48-(i===1?10:0),21+7*Math.sin(d*Math.PI),d>0&&(gold||i<2));
+        }
+        if(gold&&t>1.28&&!reduced) for(const piece of particles){
+          const elapsed=(t-1.28)*48;
+          piece.x=260+elapsed*piece.dx;
+          piece.y=134+elapsed*piece.dy+.1*elapsed*elapsed;
+          piece.rotation=elapsed*.12;
+          piece.render();
+        }
+        if(!gold){
+          const height=sat((t-1.15)/.55);
+          ctx.save();ctx.translate(367,102-(1-height)*143);ctx.rotate(.13);
+          box(-16,-20,78,50,6,'#ffdd8e','#ad6823');text('复核',23,12,19,'#814317');ctx.restore();
+        }
+      }
+      if(failed&&t>.84){
+        ctx.save();ctx.translate(260,99);ctx.rotate(-.09);
+        const scale=1+Math.max(0,1.16-t)*3;ctx.scale(scale,scale);
+        box(-104,-33,208,66,9,'#fff1da','#a43d30');box(-99,-28,198,56,7,'#b54b39');
+        text('↶  重新制备',0,9,24,'#fff4df');ctx.restore();
+      }
+    }
+    if(reduced){t=limit;paint();return}
+    paint();
+    animate(ms=>{t+=ms/1000;paint();return t<limit});
+  }
+
   function render() {
     S=R.steps[j]||R.live;
-    if(!review()) S.version=1;
+    if(!review()) S.version=2;
     if(context().desk) return head()+desk();
     const body = j===6 ? completed() : review() ? reviewCard() : work();
     return head()+'<div class="ex-room">'+navBar()+body+'</div>';
   }
   function reviewCard() {
-    const credit = practice()?'练习完成':('首次验收 '+(db.credit['2.'+j]??0)+' / '+score[j]+' 分');
+    const credit=S.legacy&&practice()?'上版练习记录':gift()+'得分 '+pointsFor(S,j)+' / '+score[j]+' 分';
     return '<section class="finish ex-review"><small>'+modeName()+'　'+credit+'</small><h2>✓ '+names[j]+'</h2><p class="ex-result">'+S.explain+'</p>'+
-      S.log.map(line=>'<p class="'+(line.startsWith('×')?'ex-old':'')+'">'+esc(line)+'</p>').join('')+
-      btn(j===5?'查看批记录':'下一步　'+names[j+1],nextStep,'primary')+'</section>';
+      (S.log||[]).map(line=>'<p class="'+(/^[×△]/.test(line)?'ex-old':'')+'">'+esc(line)+'</p>').join('')+
+      btn(R.steps.length===6?'返回结局':'继续制备',()=>jump(R.steps.length),'primary')+'</section>';
   }
 
   // A sealed fraction is withdrawn once, at the next stage that actually uses it.
@@ -186,53 +287,113 @@ const extraction = (() => {
     if(name==='囊壳') return art('capsule');
     return '<i class="ex-jar"></i>';
   }
-  function mistake(text) {
-    if(!practice()) db.credit['2.'+j] ??= 0;
-    (S.log??=[]).push('× '+text);
+  // One fixed-step engine loop for the bench, liquid transfer and the three finales.
+  const sprites=[[0,1,2,3],[9,5,6,4],[8,3,4],[8,6,7,9],[10,2,11,3],[12,13,3,14]];
+  const machine=i=>'<i aria-hidden="true" class="brew-art" style="background-position:'+(i%4)*100/3+'% '+Math.floor(i/4)*100/3+'%"></i>';
+
+  const gift=()=>practice()?'练习':'测试';
+  const pointsFor=(v,i)=>v.points??(practice()?score[i]:(db.credit['2.'+i]??score[i]));
+  const roundScore=()=>sum(R.steps.map(pointsFor));
+  const grade=n=>n===20?'gold':n>=12?'silver':'retry';
+  let loop,callback,clock=0,paintDue=0;
+  function animate(fn){
+    callback=fn;
+    clock=0;
+    timer=1;
+    loop??=kontra.GameLoop({blur:true,clearCanvas:false,context:document.createElement('canvas').getContext('2d'),
+      update:dt=>{if(callback)clock+=dt*1000},
+      render:()=>{
+        if(!callback||!clock)return;
+        const delta=Math.min(clock,100);
+        clock=0;
+        const current=callback;
+        if(!current(delta)&&current===callback) {halt();save()}
+        else if(timer&&performance.now()>paintDue){paintDue=performance.now()+450;save()}
+      }
+    });
+    loop.start();
+  }
+  function halt(){
+    callback=null;timer=0;
+    if(loop&&!loop.isStopped)loop.stop();
+  }
+  function rules(){
+    modal('这张工单怎样计分',()=>'<p>每轮从 0 分开始，六段分别为 3、3、3、4、3、4 分。练习只展示本轮表现。测试交单后，整张工单的最高成绩计入课程。</p>'+
+      '<h3>哪些操作影响得分</h3><p>开机前可以任意换机和微调。每段按设备和操作分项给分。设备一般占 2 分，同时考查参数、分流的 3 分段中，设备占 1 分。参数、称量、浓缩终点与分流分别占 1 分。其余分数在完成本段后取得。同类失误只记录一次。</p>'+
+      '<p>时间按与工单目标的偏差分档。达到参考值可得 1 分，有偏差且在目标的四分之一以内得 0.5 分，超过该范围时保留其余操作分。其他参数需调回课程设定再启动。</p>'+
+      '<h3>交单与重试</h3><p>20 分为完美交付，12 至 19.5 分为完成并复盘，低于 12 分重新制备。计时器显示模拟工艺时间，操作速度与成绩无关。</p><p>以上为课程游戏规则。分值、时钟和动画仅供教学，成品质量需另行检验。</p>');
+  }
+  function badge(){
+    return btn('★ '+roundScore()+' / 20　'+gift(),rules,'brew-score','aria-label="本轮得分和规则"');
+  }
+  function note(kind,text,loss){
+    const faults=S.faults??={};
+    if(!faults[kind]){
+      faults[kind]={text,loss};
+      (S.log??=[]).push('△ '+text);
+    }
+  }
+  function mistake(text,kind='parameter',loss=1){
+    note(kind,text,loss);
     S.wrong=text;
     draw();
   }
-  function seal(config) {
+  function seal(config){
     const {products,items,q,special}=config;
     const settings=config.density ? '，'+config.density[0]+' '+S.measured.toFixed(2) : q?'，'+q[0]+' '+(S.setting??q[4])+q[5]:'';
     const splits=special?valves[b][5].map((target,k)=>valves[b][2+k]+' → '+valves[b][4][target]).join('，'):'';
     S.used=items.filter(name=>stored().includes(name));
     S.products=products;
-    const detail=config.bins.map((bin,k)=>bin.label+' ← '+items.filter((_,i)=>S.fill[i]===k).join('、')).join('，')+'。'+pipes[j][1][config.expected]+settings+'。'+splits;
-    const why=pipes[j][3][b]+'　收得'+products.join('、')+'。';
-    if(!practice()) return check(true,detail,why,'');
-    (S.log??=[]).push('✓ '+detail);
-    S.explain=why;
+    const detail=config.bins.map(bin=>bin.label+' ← '+bin.items.join('、')).join('，')+'。'+pipes[j][1][config.expected]+settings+'。'+splits;
+    S.explain=(S.faults?.time?'工单参考　':'')+pipes[j][3][b]+'　收得'+products.join('、')+'。';
+    S.points=Math.max(0,score[j]-sum(Object.values(S.faults||{}).map(f=>f.loss)));
+    (S.log??=[]).push('✓ '+detail+'　本段 '+S.points+' / '+score[j]+' 分');
+    delete S.wrong;
     R.steps.push(S);
-    R.live={version:1};
-    R.pos=j;
-    draw();
-  }
-  function put(config,index,k) {
-    if(index==null) return toast('先点选托盘上的物料。');
-    let fill=(S.fill||[]).slice();
-    fill[index]=k;
-    update({fill,held:null});
-  }
-  function allocationIssue({bins,items}) {
-    if(j===0&&b===0) return bins.every((_,k)=>S.fill.includes(k))?'':'四味需要分别渗漉。把同柱药材拆开，每柱一味。';
-    for(const [i,item] of items.entries()){
-      const right=bins.findIndex(bin=>bin.items.includes(item));
-      if(S.fill[i]!==right) return item+'投到了'+bins[S.fill[i]].label+'。请移到'+bins[right].label+'。'+guide[b][j];
+    R.live={version:2,prepared:!!S.prep};
+    R.pos=++j;
+    if(j===6&&!practice()){
+      const n=roundScore();
+      const prior=context().best?.total??earned(2);
+      if(n>=prior){
+        context().best={total:n,form:b,steps:structuredClone(R.steps)};
+        R.steps.forEach((v,i)=>db.credit['2.'+i]=pointsFor(v,i));
+      }
+      if(n>=12){db.product=b;db.active[3]=b}
     }
-    return '';
+    draw();scrollTo(0,0);
+    if(j<6){
+      const last=R.steps[j-1];
+      const line=app.querySelector('.brew-score');
+      if(line){
+        const gained=document.createElement('span');
+        gained.className='brew-gained';
+        gained.textContent=names[j-1]+'　+'+last.points+' / '+score[j-1];
+        line.appendChild(gained);
+        setTimeout(()=>gained.remove(),1850);
+      }
+    }
   }
   function start(config) {
-    const issue=allocationIssue(config);
-    if(issue) return mistake(issue);
-    if(S.device!==config.expected) return mistake('当前接入“'+pipes[j][1][S.device]+'”。请改用“'+equipment[j][config.expected]+'”。'+guide[b][j]);
+    if(S.device!==config.expected) {
+      return mistake('这台设备执行“'+pipes[j][1][S.device]+'”。本单需要“'+equipment[j][config.expected]+'”。换机后可继续。','machine',config.special&&config.q&&score[j]===3?1:2);
+    }
     const q=config.q;
     if(q){
       const val=S.setting??q[4];
-      if(val<q[6]||val>q[7]) return mistake(q[0]+'当前为 '+val+q[5]+'，本工单要求 '+rangeText(q)+'。'+guide[b][j]);
+      if(val<q[6]||val>q[7]){
+        if(['h','min'].includes(q[5])){
+          const gap=Math.abs(val-q[6])/q[6];
+          note('time',q[0]+' '+val+' '+q[5]+'，工单参考 '+rangeText(q)+'。本轮按设定时间模拟。',gap<=.25 ? .5 : 1);
+        }else return mistake(q[0]+'为 '+val+q[5]+'，请调至 '+rangeText(q)+' 后启动。');
+      }
     }
-    if(config.density) return update({stage:'density', densityIndex:0, measured:null, samples:[]});
-    update({stage:'run',progress:0});
+    S.fill=config.items.map(t=>config.bins.findIndex(group=>group.items.includes(t)));
+    if(config.density) {
+      const initial=b===1?1.04:j===1?1.01:1.19;
+      return update({stage:'density',densityIndex:0,measured:S.prepared?initial:null,samples:S.prepared?[initial]:[]});
+    }
+    update({stage:'run',progress:0,begun:false});
   }
   function rangeText(q) {
     return (q[6]===q[7]?q[6]:q[6]+'～'+q[7])+' '+q[5];
@@ -240,66 +401,67 @@ const extraction = (() => {
   function stepHint(config) {
     if(S.stage==='density'){
       const d=config.density;
-      const target=practice()?'目标 '+rangeText(d)+'。':'';
-      return '取样测定'+d[0]+'。'+target+'每次浓缩后自动暂停，核对读数再决定是否收膏。';
+      return '取样测定'+d[0]+'。'+(practice()?'目标 '+rangeText(d)+'。':'')+'核对读数，决定是否收膏。';
     }
     if(S.stage==='collect') {
       const v=valves[b];
-      if(S.amounts.every(value=>value===100)) return '两路物料已收齐。点击“封存两路”完成本段。';
-      return practice()?'已选“'+v[S.feed+2]+'”，接到“'+v[4][v[5][S.feed]]+'”后启动输送。'+v[6]:'分别接通两路出口，确认接收瓶后再开泵。启动输送时验收去向。';
+      if(S.amounts.every(value=>value===100)) return '两路已收齐，封存后可继续下一步。';
+      if(S.amounts[S.feed]>=100)return '当前出口已排空。点另一出口，再点接收瓶。';
+      if(S.amounts[S.feed]>0)return '当前管路已连接。点“继续输送”接着收液。';
+      return practice()?'点“'+v[4][v[5][S.feed]]+'”接收'+v[S.feed+2]+'。'+v[6]:'已选中'+v[S.feed+2]+'，点接收瓶开泵。';
     }
-    if(S.stage==='run') return config.special||j===5?'观察设备内物料的变化，可暂停或快进。运行结束后检查产物，再移交下一步。':'观察设备内物料的变化，完成后即可封存出料。';
-    const {items,bins,expected,q}=config;
-    const next=items.findIndex((_,i)=>S.fill?.[i]==null);
-    if(next>=0 && bins.length===1) return '点一下物料即可投入，再点一次可取回。'+(practice()?guide[b][j]:'');
-    if(!practice()) return next>=0?'先点物料，再点容器。点已投物料可取回。':'核对设备和工艺参数。点击「启动并验收」提交本步设置。';
-    if(next>=0) {
-      const i=S.held??next;
-      const k=j===0&&b===0?bins.findIndex((_,n)=>!S.fill?.includes(n)):bins.findIndex(bin=>bin.items.includes(items[i]));
-      return (S.held==null?'点“'+items[i]+'”，再点':'已取“'+items[i]+'”，点')+'“'+bins[k]?.label+'”。'+guide[b][j];
-    }
-    return allocationIssue(config)||'选“'+equipment[j][expected]+'”。'+(q&&!config.weighing?q[0]+'调至 '+rangeText(q)+'。':'')+guide[b][j];
-  }
-  function setup(config) {
-    const {bins,items}=config;
+    if(S.stage==='run')return S.faults?.time?.text|| (practice()?guide[b][j]:'留意设备状态，等出料后接收。');
     const q=config.weighing?null:config.q;
-    const all=items.every((_,i)=>S.fill?.[i]!=null);
-    const shelf=order(items).map(i=>{
-      const inUse=S.fill?.[i]!=null;
-      const picture=material(items[i]);
-      const origin=stored().includes(items[i])?'<small class="ex-chip">本批暂存</small>':'';
-      const weight=config.weighing && items[i]==='干姜'?' '+S.setting.toFixed(1)+' g':'';
-      const tile=picture+'<span>'+items[i]+weight+'</span>'+origin;
-      if(inUse) return btn(tile,()=>put(config,i,null),'ex-item placed','title="点击取回"');
-      if(bins.length===1) return btn(tile,()=>put(config,i,0),'object ex-item','data-from="'+i+'"');
-      return sourceObj(i,tile,'ex-item');
-    }).join('');
-    const vessels=bins.map((bin,k)=>{
-      const loaded=items.filter((_,i)=>S.fill?.[i]===k);
-      const lit=practice() && S.held!=null && (j===0&&b===0?!loaded.length:bin.items.includes(items[S.held]));
-      return sink('bin'+k,glass(loaded.length?Math.min(77,16+loaded.length*14):0,k)+
-        '<strong>'+bin.label+'</strong><span>'+(loaded.join('、')||'＋ 投入物料')+'</span>',i=>{
-          if(i==null && bins.length===1) return toast('点托盘上的物料即可投入或取回。');
-          if(i==null && loaded.length) return put(config,items.indexOf(loaded.at(-1)),null);
-          put(config,i,k);
-        },'ex-vessel '+(lit?'lit ':'')+(S.wrong && loaded.some(name=>j===0&&b===0?loaded.length>1:!bin.items.includes(name))?'ex-mismatch':''));
+    return practice()?(S.device===config.expected?'物料已就位。':'点“'+equipment[j][config.expected]+'”整盘投料。')+(q?q[0]+'参考 '+rangeText(q)+'。':'')+guide[b][j]:
+      '点设备投入整盘物料，启动前可以换机。'+(q?'核对'+q[0]+'后启动。':'');
+  }
+  function setup(config){
+    const q=config.weighing?null:config.q;
+    const chosen=S.device!=null;
+    const table=config.items.map((name,i)=>'<div class="brew-herb" style="--i:'+i+'">'+material(name)+'<b>'+name+
+      (config.weighing&&name==='干姜'?' '+S.setting.toFixed(1)+'g':'')+'</b></div>').join('');
+    const tray='<div class="brew-tray '+(chosen?'loaded':'')+'"><div class="brew-caption">'+(chosen?'已选设备':S.prepared?'备料就绪':'本批物料')+
+      ' · '+config.items.length+' 份</div><div class="brew-slots">'+table+'</div></div>';
+    const devices=pipes[j][1].map((label,i)=>{
+      const pick=S.device===i;
+      const mark=S.wrong&&pick&&config.expected!==i?' fault':pick?' selected':practice()&&config.expected===i?' suggest':'';
+      return btn(machine(sprites[j][i])+'<b>'+equipment[j][i]+'</b><small>'+label+'</small>',()=>{
+
+
+        update({device:i});
+        const dst=app.querySelector('[data-device="'+i+'"] .brew-art');
+        if(!dst||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+        const to=dst.getBoundingClientRect();
+        app.querySelectorAll('.brew-herb>i,.brew-herb>svg').forEach((item,n)=>{
+          const p=item.getBoundingClientRect(),dx=to.left+to.width/2-p.left-p.width/2,dy=to.top+to.height/2-p.top-p.height/2;
+          const v=item.cloneNode(true);v.classList.add('brew-flight');
+          Object.assign(v.style,{top:p.top+'px',left:p.left+'px',width:p.width+'px',height:p.height+'px'});
+          app.querySelector('.brew-game').append(v);
+          v.animate([{transform:'scale(1)'},{transform:'translate('+dx*.5+'px,'+(dy*.5-49)+'px) scale(.93)',offset:.5},{transform:'translate('+dx+'px,'+dy+'px) scale(.25)',opacity:0}],{delay:n*55,duration:370,fill:'both'}).onfinish=()=>v.remove();
+        });
+      },'brew-unit'+mark,'data-device="'+i+'" aria-pressed="'+pick+'"');
     }).join('');
     if(q) handles.push(()=>{
       const slider=app.querySelector('#dialsetting');
       function increment(direction){
-        if(direction>0) slider.stepUp(); else slider.stepDown();
+        if(direction>0)slider.stepUp();else slider.stepDown();
+        slider.dispatchEvent(new Event('input'));slider.dispatchEvent(new Event('change'));
+      }
+      app.querySelectorAll('[data-hours]').forEach(el=>el.onclick=()=>{
+        slider.value=el.dataset.hours;
         slider.dispatchEvent(new Event('input'));
         slider.dispatchEvent(new Event('change'));
-      }
+      });
       app.querySelector('[data-minus]').onclick=()=>increment(-1);
       app.querySelector('[data-plus]').onclick=()=>increment(1);
     });
-    const tools=order(pipes[j][1]).map(i=>btn(art(pipes[j][4][i])+equipment[j][i],
-      ()=>update({device:i}),'ex-device '+(S.device===i?'chosen '+(S.wrong&&S.device!==config.expected?'ex-mismatch':''):''),'data-device="'+i+'" title="'+pipes[j][1][i]+'"')).join('');
-    return '<div class="ex-surface"><div class="ex-tray">'+shelf+'</div><div class="ex-vessels">'+vessels+
-      '</div></div><section class="ex-tools"><div class="ex-machines">'+tools+
-      '</div><div class="ex-adjust"><strong>'+(S.device==null?'选择设备':pipes[j][1][S.device])+'</strong>'+
-      (q?'<div class="ex-tune"><button data-minus aria-label="减小设定值">−</button>'+dial('setting',...q.slice(0,6))+'<button data-plus aria-label="增大设定值">＋</button></div>':'')+btn(!all?'还需投 '+items.filter((_,i)=>S.fill?.[i]==null).length+' 份':S.device==null?'请选择设备':practice()?'启动设备':'启动并验收',()=>start(config),'primary','data-start '+(!all||S.device==null?'disabled':''))+'</div></section>';
+    const allocation=chosen&&S.device===config.expected?b===0&&j===0?'四味分入四根渗漉柱':config.bins.map(bin=>bin.items.join('、')+' → '+bin.label).join('　'):
+      chosen?pipes[j][1][S.device]:'点设备　·　整盘投料';
+    return '<div class="brew-game">'+tray+'<div class="brew-units">'+devices+'</div></div>'+
+      '<section class="ex-adjust brew-adjust"><strong>'+allocation+'</strong>'+
+      (q&&['h','min'].includes(q[5])?'<div class="brew-time">'+(q[5]==='h'?[12,18,24,30]:[30,45,60,90]).map(v=>'<button type="button" data-hours="'+v+'">'+v+' '+q[5]+'</button>').join('')+'</div>':'')+
+      (q?'<div class="ex-tune"><button data-minus aria-label="减小设定值">−</button>'+dial('setting',...q.slice(0,6))+'<button data-plus aria-label="增大设定值">＋</button></div>':'')+
+      btn(chosen?'开机　▶':'先点设备',()=>start(config),'primary','data-start '+(chosen?'':'disabled'))+'</section>';
   }
 
   function glass(level,index=0) {
@@ -421,80 +583,64 @@ const extraction = (() => {
     }
   }
 
-  function animate(fn) {
-    let last=performance.now(), lastSave=last;
-    function loop(now) {
-      const delta=Math.min(100,now-last);
-      last=now;
-      if(now-lastSave>350){save();lastSave=now}
-      if(fn(delta)) timer=requestAnimationFrame(loop);
-      else {timer=0;save()}
-    }
-    timer=requestAnimationFrame(loop);
-  }
-  function paintRun() {
+  function paintRun(){
     const value=S.progress;
     const status=states[j][b][value>=100?2:value>=45?1:0];
     const tank=app.querySelector('.ex-cycle');
+    const q=recipes[b][j],time=q&&['h','min'].includes(q[5]);
     tank.style.setProperty('--fill',value+'%');
-    tank.classList.toggle('flowing',!!timer);
-    tank.querySelector('output').textContent=Math.floor(value)+'%';
+    tank.querySelector('output').textContent=time?((S.setting??q[4])*value/100).toFixed(1)+' '+q[5]:Math.floor(value)+'%';
     tank.querySelector('.ex-read').textContent=status;
     renderRig(tank.querySelector('canvas'),value/100);
-    if(value===100 && !app.querySelector('[data-sample]')){
-      const release=app.querySelector('[data-release]');
-      release.disabled=false;
-      release.textContent='封存出料';
-      app.querySelector('[data-reading]').textContent=status+'，可以出料。';
-    } else if(value===100 && S.sample!==100){
-      app.querySelector('[data-sample]').classList.add('ex-next');
-      app.querySelector('[data-reading]').textContent='运行完成，请点「'+(j===5?'检查成品':'取样检查')+'」。';
-    }
-    const start=app.querySelector('[data-play]');
-    start.textContent=value>=100?'运行完成':timer?'暂停':'继续运行';
-    start.disabled=value>=100;
-    app.querySelector('[data-fast]').disabled=value>=100;
+    const toggle=app.querySelector('[data-play]');
+    toggle.textContent=value>=100?'运行完成':timer?'暂停':'继续';
+    toggle.disabled=value>=100;
+    const release=app.querySelector('[data-release]');
+    release.textContent=(value>=100?'':'快进并')+(valves[b][0]===j?'分收':j===5?'交单':'出料');
+    if(value>=100)release.classList.add('ex-next');
   }
-  function play() {
-    if(timer) {pause();save();paintRun();return}
+  function play(){
+    if(timer){halt();save();paintRun();return}
+    const q=recipes[b][j];
+    const duration=(S.prepared ? .65 : 1)*(q&&['h','min'].includes(q[5])?1900+2500*(S.setting??q[4])/q[6]:3400);
     animate(delta=>{
-      S.progress=Math.min(100,S.progress+delta/60);
-      if(S.progress>=100) {pause();paintRun();return false}
-      paintRun();
-      return true;
+      S.progress=Math.min(100,S.progress+100*delta/duration);
+      if(S.progress>=100){halt();save();paintRun();return false}
+      paintRun();return true;
     });
     paintRun();
   }
-  function cycle(config) {
+  function cycle(config){
     const q=config.q;
-    const ready=S.progress>=100;
-    const inspect=config.special||j===5;
-    const sampled=inspect?S.sample===100:ready;
-    const title=j===5?'检查成品':'取样检查';
+    const next=['茯苓与大腹皮','生半夏与干姜','合流器皿','两种芳香油','成型容器'][j];
     handles.push(()=>{
-      if(!S.begun&&!ready){S.begun=true;play()}
+      if(!S.begun&&S.progress<100){S.begun=true;play()}
       else paintRun();
     });
-    const take=()=>{
-      const active=!!timer;
-      update({sample:S.progress});
-      if(active && S.progress<100) play();
-    };
-    const result=!inspect?'可快进到本段结束。':S.sample==null?'过程示意，可快进后检查。':sampled?
-      '检查通过　'+states[j][b][2]+'。'+(config.special?'准备分开接收。':'可移交下一工序。'):
-      '取样时处于“'+states[j][b][S.sample<45?0:1]+'”阶段。完成后再检查。';
     const release=()=>{
-      if(config.special) return update({stage:'collect',routes:[],amounts:[0,0],feed:0});
+      S.progress=100;
+      if(config.special)return update({stage:'collect',routes:[],amounts:[0,0],feed:0});
       seal(config);
     };
-    return '<div class="ex-surface ex-cycle"><section class="ex-console"><div class="ex-monitor"><b>'+pipes[j][1][config.expected]+
+    function prep(){
+      S.prep=true;
+      (S.log??=[]).push('提前备好'+next+'，下一段模拟等待缩短');
+      const button=app.querySelector('[data-prep]');
+      button.disabled=true;
+      button.classList.add('ready');
+      button.querySelector('b').textContent='✓ 已备好';
+      save();
+    }
+    const clock=q&&['h','min'].includes(q[5]);
+    return '<div class="ex-surface ex-cycle"><section class="ex-console"><div class="ex-monitor"><b>'+equipment[j][config.expected]+
       '</b><output></output><div class="ex-progress"><i></i></div><strong class="ex-read"></strong><span>'+
-      (q?q[0]+'　'+(S.setting??q[4])+' '+q[5]:'工序进度示意')+'</span></div>'+
-      '<div class="ex-reactor"><canvas width="780" height="440" aria-label="工艺设备运行示意"></canvas></div></section></div>'+
-      '<div class="ex-controls">'+btn('暂停',play,'muted','data-play')+btn(inspect?'快进至终点':'快进并封存',()=>{if(inspect) update({progress:100});else {S.progress=100;seal(config)}},'muted','data-fast')+
-      (inspect?btn(title,take,'muted','data-sample'):'')+'<span data-reading role="status">'+result+'</span>'+
-      btn(config.special?'接收分流':j===5?'成型送检':ready?'封存出料':'运行中',release,'primary','data-release '+(sampled?'':'disabled'))+'</div>';
+      (q?q[0]+'　'+(S.setting??q[4])+' '+q[5]:'模拟进度')+(clock?' · 加速模拟':'')+'</span></div>'+
+      '<div class="ex-reactor"><canvas width="780" height="440" aria-label="工艺设备运行示意"></canvas></div></section>'+
+      (next?btn((j===0?iconTile(4):j===1?iconTile(7):j===3?iconTile(8):machine(j===2?6:13))+'<b>'+(S.prep?'✓ 已备好':'备料 · 下段加速')+'</b><span>'+next+'</span>',prep,'brew-prep '+(S.prep?'ready':''),'data-prep '+(S.prep?'disabled':'')):'')+
+      '</div><div class="ex-controls">'+btn('暂停',play,'muted','data-play')+'<span role="status">'+(config.special?'接下来分两路收液。':j===5?'本批制备即将完成。':'可以提前备料，也可以直接快进。')+'</span>'+
+      btn('出料',release,'primary','data-release')+'</div>';
   }
+
   function collect(config) {
     const v=valves[b];
     const feed=S.feed;
@@ -504,10 +650,11 @@ const extraction = (() => {
       (S.amounts[k]>=100?'已排空':S.routes[k]==null?'待接管':'接至 '+v[4][S.routes[k]])+'</span>',()=>update({feed:k}),
       'ex-vessel '+(feed===k?'lit':''),'data-port="'+k+'"')).join('');
     const jars=v[4].map((name,k)=>btn(glass(0,k)+'<strong>'+name+'</strong><span>0%</span>',()=>{
-      if(S.amounts[feed]>0) return toast('该路已开始接收，请先完成输送或复位。');
+      if(timer) return toast('输送中，可点暂停。');
+      if(S.amounts[feed]>0)return toast('点继续输送，或切换出口。');
       const routes=S.routes.slice();
       routes[feed]=k;
-      update({routes});
+      S.routes=routes;delete S.wrong;draw();app.querySelector('[data-pump]')?.click();
     },'ex-vessel '+(active===k?'lit':''),'data-jar="'+k+'"')).join('');
     function paintPipes() {
       const panel=app.querySelector('.ex-flow');
@@ -561,13 +708,13 @@ const extraction = (() => {
         const routes=S.routes.slice();
         routes[feed]=null;
         S.routes=routes;
-        return mistake(v[feed+2]+'误接至“'+v[4][active]+'”，已停泵。'+v[6]);
+        return mistake(v[feed+2]+'误接至“'+v[4][active]+'”，已停泵。'+v[6],'route');
       }
       app.querySelector('[data-pump]').textContent='暂停输送';
       animate(delta=>{
-        S.amounts[feed]=Math.min(100,S.amounts[feed]+delta/20);
+        S.amounts[feed]=Math.min(100,S.amounts[feed]+delta/9);
         if(S.amounts[feed]>=100) {
-          update({feed:1-feed});
+          if(S.amounts.every(x=>x>=100))seal(config);else update({feed:1-feed});
           return false;
         }
         paint();
@@ -577,7 +724,7 @@ const extraction = (() => {
     return '<div class="ex-surface ex-flow"><canvas></canvas><div>'+outlets+'</div><div>'+jars+'</div></div>'+
       '<div class="ex-controls">'+btn('复位',()=>update({amounts:[0,0],routes:[],feed:0}),'muted')+
       '<span>'+(done?'两路已收齐，请封存。':S.amounts[feed]>=100?'已排空，点另一出口。':active==null?'已选 '+v[feed+2]+'，请点接收瓶。':v[feed+2]+' → '+v[4][active])+'</span>'+
-      (done?btn('封存两路',()=>seal(config),'primary','data-seal'):btn(practice()?'启动输送':'启动输送并验收',pump,'primary','data-pump '+(active==null||S.amounts[feed]>=100?'disabled':'')))+'</div>';
+      (done?btn('封存两路',()=>seal(config),'primary','data-seal'):btn('继续输送',pump,'primary','data-pump '+(active==null||S.amounts[feed]>=100?'disabled':'')))+'</div>';
   }
   function concentrate(config) {
     const d=config.density;
@@ -592,10 +739,10 @@ const extraction = (() => {
     const advice=good?'读数进入工单范围，可以结束浓缩。':last?
       '读数已高于工单范围。回到上一份留样，重新判断终点。':'当前读数偏低。继续一段后再取样。';
     const takeSample=()=>update({measured:value,samples:[...S.samples,value]});
-    const advance=()=>update({densityIndex:n+1,measured:null});
-    const rewind=()=>update({densityIndex:n-1,measured:null});
+    const advance=()=>update({densityIndex:n+1,measured:readings[n+1],samples:[...S.samples,readings[n+1]]});
+    const rewind=()=>update({densityIndex:n-1,measured:readings[n-1],samples:[...S.samples,readings[n-1]]});
     const stop=()=>{
-      if(!good) return mistake('测得 '+value.toFixed(2)+'，要求 '+rangeText(d)+'。'+advice);
+      if(!good) return mistake('测得 '+value.toFixed(2)+'，要求 '+rangeText(d)+'。'+advice,'density');
       S.log??=[];
       S.log.push('模拟相对密度 '+S.samples.map(x=>x.toFixed(2)).join(' → '));
       seal(config);
@@ -608,8 +755,8 @@ const extraction = (() => {
       '<div class="ex-concentrator" style="--tone:'+['#db993c','#c18331','#a76523','#84441b','#683315'][n]+'">'+
       glass(85-n*13)+'<b>浓缩罐</b></div></div>';
     return '<div class="ex-surface">'+panel+'</div><div class="ex-controls">'+
-      btn('取样测定',takeSample,'muted '+(!fresh?'ex-next':''),'data-weigh '+(fresh?'disabled':''))+
-      (last?btn('回到上次留样',rewind,'muted','data-back'):btn('继续浓缩',advance,'muted','data-concentrate '+(fresh?'':'disabled')))+
+      (!fresh?btn('取样测定',takeSample,'muted ex-next','data-weigh'):'')+
+      (last?btn('回到上次留样',rewind,'muted','data-back'):btn('浓缩并取样',advance,'muted','data-concentrate '+(fresh?'':'disabled')))+
       '<span role="status">'+instruction+'</span>'+btn(practice()?'结束浓缩':'结束并验收',stop,'primary','data-stop '+(fresh?'':'disabled'))+'</div>';
   }
   function balance(config) {
@@ -623,7 +770,7 @@ const extraction = (() => {
     const confirm=()=>{
       const measured=S.setting??0;
       if(measured<q[6]||measured>q[7]){
-        return mistake('本批干姜净重应为 '+rangeText(q)+'，当前为 '+measured.toFixed(1)+' g。调整称量后再移交。');
+        return mistake('本批干姜净重应为 '+rangeText(q)+'，当前为 '+measured.toFixed(1)+' g。调整称量后再移交。','mass');
       }
       update({weighed:true,held:null});
     };
@@ -657,10 +804,10 @@ const extraction = (() => {
     const weigh=config.weighing&&!S.weighed&&!S.stage;
     const content=weigh?balance(config):S.stage==='density'?concentrate(config):S.stage==='collect'?collect(config):S.stage==='run'?cycle(config):setup(config);
     const title=weigh?'干姜称量':S.stage==='density'?'浓缩取样':S.stage==='run'?'运行与检查':S.stage==='collect'?'双路收集':'分料与装机';
-    const value=db.credit['2.'+j];
+    const value=score[j];
     return '<section class="ex-bench"><div class="ex-guide '+(S.wrong?'error':'')+'" role="status"><b>'+
       (S.wrong?'请调整':practice()?'秦老师':title)+'</b><span>'+(S.wrong||(weigh?'用电子天平称取干姜。去皮后读净重，称量皿的质量不计入投料。':stepHint(config)))+'</span><small>'+
-      (practice()?'练习 · 不计分':(value??'待验收')+' / '+score[j]+' 分')+'</small></div>'+content+'</section>';
+      ('第 '+(j+1)+' 段 · '+value+' 分')+'</small></div>'+content+'</section>';
   }
   return {open,render,pause};
 })();

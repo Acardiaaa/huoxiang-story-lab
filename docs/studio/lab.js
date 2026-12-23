@@ -7,7 +7,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,y=>({'&':'&amp;','<':'&lt;','>':'&
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(db))}catch{storageOK=false}};
 const sum=a=>a.reduce((x,y)=>x+y,0), num=n=>String(n+1).padStart(2,'0');
 const points=c=>sum(chapters[c][4]), earned=c=>sum(chapters[c][4].map((_,j)=>db.credit[c+'.'+j]||0)), total=()=>sum(chapters.map((_,i)=>earned(i)));
-const finished=c=>chapters[c][4].every((_,j)=>db.credit[c+'.'+j]!=null)&&Object.keys(db.runs).some(k=>k.startsWith(c+'-')&&db.runs[k].steps.length===chapters[c][4].length);
+const finished=c=>c===2&&db.extract?.best?db.extract.best.total>=12:chapters[c][4].every((_,j)=>db.credit[c+'.'+j]!=null)&&Object.keys(db.runs).some(k=>k.startsWith(c+'-')&&db.runs[k].steps.length===chapters[c][4].length);
 const count=()=>chapters.filter((_,i)=>finished(i)).length;
 let c=-1,b=0,j=0,R,S,action=[],mAction=[],handles=[],dragId='',toastTimer,flash='';
 function icon(type,size=20){
@@ -40,18 +40,23 @@ function profile(exporting=false){
  sheet.querySelector('form').onsubmit=e=>{e.preventDefault();const a=[...e.target.querySelectorAll('input')].map(x=>x.value.trim());if(a.includes(''))return toast('请填写完整');db.person=a;save();sheet.close();draw();if(exporting)exportReport();else toast('已登记')};
 }
 function help(){
- modal('第一次来实验室',()=>'<p>藿香正气系列制剂源于《太平惠民和剂局方》藿香正气散。现代品种的药典功能为解表化湿、理气和中。不同剂型的制法、指标和证据各有侧重。</p><h3>今天的工作</h3><p>先到动物观察台，选一个可以测量的问题。把实验记录带到色谱台，再接通制备设备、抽检样品，最后核对机制、主治和安全报告。每个台位都能直接进入。</p><h3>怎样计分</h3><p>自由试调、移动样品和预览都可以反复进行。每步执行验收动作时计分，首次错误该步记 0 分，纠正后继续。换研究方向、换剂型和复盘都保留首次分数。满分 100 分。</p><p>“依据与笔记”可记录自行检索的证据。“实验记录”可查看操作并导出报告。这里使用论文汇总数据与明确标识的教学情境，供教学研习。</p>'+mbtn('开始药效学评价 '+icon('arrow'),()=>go(0),'primary'))
+ modal('第一次来实验室',()=>'<p>藿香正气系列制剂源于《太平惠民和剂局方》藿香正气散。现代品种的药典功能为解表化湿、理气和中。不同剂型的制法、指标和证据各有侧重。</p><h3>今天的工作</h3><p>先到动物观察台，选一个可以测量的问题。把实验记录带到色谱台，再接通制备设备、抽检样品，最后核对机制、主治和安全报告。每个台位都能直接进入。</p><h3>怎样计分</h3><p>自由试调、移动样品和预览都可以反复进行。提取工艺按操作分项计分，取完整测试工单的最高分。其他实验台按首次验收计分，纠正后继续。满分 100 分。</p><p>“依据与笔记”可记录自行检索的证据。“实验记录”可查看操作并导出报告。这里使用论文汇总数据与明确标识的教学情境，供教学研习。</p>'+mbtn('开始药效学评价 '+icon('arrow'),()=>go(0),'primary'))
 }
 const runLabel=(i,k)=>i===0?studies[k].tag:(i===2||i===3)?forms[k]:chapters[i][0];
+function gradedRuns(i){
+ const best=db.extract?.best;
+ if(i===2&&best)return [['2-'+best.form,{steps:best.steps}]];
+ return Object.entries(db.runs).filter(([key])=>key.startsWith(i+'-'));
+}
 function record(){
- modal('实验记录',()=>'<div class="reporthead"><b>'+esc(db.person.join(' · ')||'体验学员')+'</b><strong>'+total()+' / 100 分</strong></div><p>'+count()+' / 7 站完成 · 每步首次验收计分，纠正和复做保留原分。</p>'+mbtn(icon('download')+'导出实验报告',exportReport,'primary')+mbtn(icon('user')+'登记信息',profile,'muted')+chapters.map((a,i)=>'<section class="entry">'+mbtn(num(i)+'　'+a[0]+'<b>'+earned(i)+' / '+points(i)+' 分　→</b>',()=>go(i),'row')+a[5].map((k,l)=>'<div class="scoreline">'+k+'<span>'+(db.credit[i+'.'+l]??'待提交')+' / '+a[4][l]+'</span></div>').join('')+Object.keys(db.runs).filter(k=>k.startsWith(i+'-')).map(k=>{let h=db.runs[k];return h.steps.length||h.live?.wrong?'<details><summary>'+runLabel(i,+k.split('-')[1])+' · 操作记录</summary>'+[...h.steps,...(h.live?.wrong?[h.live]:[])].map((v,l)=>'<p><b>'+a[5][l]+'</b><br>'+esc(v.log.join(' → '))+'<br>'+esc(v.explain||v.wrong)+'</p>').join('')+'</details>':''}).join('')+(db.notes[i]?'<p>'+esc(db.notes[i])+'</p>':'')+'</section>').join('')+'<p class="sub">成绩按本浏览器的操作记录生成，供课堂形成性评价。</p>')
+ modal('实验记录',()=>'<div class="reporthead"><b>'+esc(db.person.join(' · ')||'体验学员')+'</b><strong>'+total()+' / 100 分</strong></div><p>'+count()+' / 7 站完成 · 提取工艺保留最佳完整工单，其他实验台按首次验收计分。</p>'+mbtn(icon('download')+'导出实验报告',exportReport,'primary')+mbtn(icon('user')+'登记信息',profile,'muted')+chapters.map((a,i)=>'<section class="entry">'+mbtn(num(i)+'　'+a[0]+'<b>'+earned(i)+' / '+points(i)+' 分　→</b>',()=>go(i),'row')+a[5].map((k,l)=>'<div class="scoreline">'+k+'<span>'+(db.credit[i+'.'+l]??'待提交')+' / '+a[4][l]+'</span></div>').join('')+gradedRuns(i).map(([k,h])=>{return h.steps.length||h.live?.wrong?'<details><summary>'+runLabel(i,+k.split('-')[1])+' · 操作记录</summary>'+[...h.steps,...(h.live?.wrong?[h.live]:[])].map((v,l)=>'<p><b>'+a[5][l]+'</b><br>'+esc(v.log.join(' → '))+'<br>'+esc(v.explain||v.wrong)+'</p>').join('')+'</details>':''}).join('')+(db.notes[i]?'<p>'+esc(db.notes[i])+'</p>':'')+'</section>').join('')+'<p class="sub">成绩按本浏览器的操作记录生成，供课堂形成性评价。</p>')
 }
 function exportReport(){
  if(!db.person.length){profile(true);return}
- let out=['# 藿香正气虚拟实验室 · 研习报告',db.person.join('　'),new Date().toLocaleString('zh-CN'),'完成 '+count()+'/7　得分 '+total()+'/100','按各步骤首次提交计分。模拟记录限教学使用。'];
+ let out=['# 藿香正气虚拟实验室 · 研习报告',db.person.join('　'),new Date().toLocaleString('zh-CN'),'完成 '+count()+'/7　得分 '+total()+'/100','提取工艺按完整测试工单最高分计入，其余按各步首次提交计分。模拟记录限教学使用。'];
  chapters.forEach((a,i)=>{
  out.push('## '+num(i)+' '+a[0]+'　'+earned(i)+'/'+points(i),a[5].map((n,l)=>n+' '+(db.credit[i+'.'+l]??'待提交')+'/'+a[4][l]).join('　'));
- Object.entries(db.runs).filter(([k])=>k.startsWith(i+'-')).forEach(([k,r])=>{let id=+k.split('-')[1];out.push('### '+runLabel(i,id));[...r.steps,...(r.live?.wrong?[r.live]:[])].forEach((v,l)=>out.push('**'+a[5][l]+'**　'+v.log.join(' → ')+'  \n'+(v.explain||v.wrong)));out.push('资料依据　'+sources(i,id).map(t=>refs[t][0]+'（'+refs[t][1]+'）').join(' / '))});
+ gradedRuns(i).forEach(([k,r])=>{let id=+k.split('-')[1];out.push('### '+runLabel(i,id));[...r.steps,...(r.live?.wrong?[r.live]:[])].forEach((v,l)=>out.push('**'+a[5][l]+'**　'+v.log.join(' → ')+'  \n'+(v.explain||v.wrong)));out.push('资料依据　'+sources(i,id).map(t=>refs[t][0]+'（'+refs[t][1]+'）').join(' / '))});
  if(db.notes[i])out.push('个人笔记　'+db.notes[i])
  });let url=URL.createObjectURL(new Blob(['\ufeff'+out.join('\n\n')],{type:'text/markdown;charset=utf-8'}));let a=document.createElement('a');a.href=url;a.download='藿香正气研习报告.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)
 }
