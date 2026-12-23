@@ -48,7 +48,7 @@ let frame=0,ghost=null,moving=null;
 const range=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
 const same=(a,d)=>a.length===d.length&&d.every(v=>a.includes(v));
 const autoLog=t=>{if(!review()){(S.trail??=[]).push(t);S.trail=S.trail.slice(-16);save()}};
-function stopMotion(){fluidStop();cancelAnimationFrame(frame);frame=0;document.body.classList.remove('busy');if(ghost)ghost.remove();ghost=moving=null}
+function stopMotion(){cancelAnimationFrame(frame);frame=0;document.body.classList.remove('busy');if(ghost)ghost.remove();ghost=moving=null}
 function run(label,end,duration=1550){
  if(review()||frame)return;
  const meter=document.querySelector('.cycle');meter.hidden=false;
@@ -186,78 +186,4 @@ const recipes=[
  [['乙醇浓度',40,90,1,60,'%',70,70],['浓缩相对密度（75±1 ℃）',1,1.4,.01,1.2,'',1.05,1.15],['醇沉含醇量',30,80,1,45,'%',60,65],['稠膏相对密度（75±1 ℃）',1,1.5,.01,1.2,'',1.30,1.35],['基质温度',40,105,1,55,'℃',65,85],null],
  [['乙醇提取次数',1,4,1,1,'次',2,2],['水煎次数',1,4,1,1,'次',2,2],['干姜量',5,18,.1,10,'g',16.5,16.5],null,null,null]
 ];
-function pipeParts(){
- const common=['四味药材','茯苓 + 大腹皮','半夏 + 干姜'];
- if(j<3)return [common[j]];
- if(j===3)return [...(b===1?['厚朴醇提液与锅内滤液',...outlets[b].slice(1,3)]:outlets[b].slice(0,3)),...(b===2?[]:['甘草浸膏'])];
- if(j===4)return ['广藿香油','紫苏叶油',...(b===2||b===3?[outlets[b][3]]:[]),...(b===1?['暂存蒸馏液']:[]),...(b===2?['PEG 6000']:[])];
- return [outlets[b][4],...(b===0||b===1?[outlets[b][3]]:[]),...(b===3?['囊壳']:[])];
-}
-function processLab(){
- const [desc,modes,keys,notes,types]=pipes[j],expected=keys[b],v=valves[b],special=j===v[0],q=recipes[b][j],parts=pipeParts(),poured=S.poured||[],mode=S.mode??-1;
- let target=q?(q[6]===q[7]?q[6]:q[6]+'～'+q[7])+' '+q[5]:'';
- let all=poured.length===parts.length,locked=review(),g=S.valves||[],loaded=g.filter(k=>k!=null).length;
- function pour(id){if(id==null)return toast('先从托盘取料');if(poured.includes(id))return toast('这份物料已投入');update({poured:[...poured,id],held:null})}
- const shelf=tray('已投料 · '+poured.length+'/'+parts.length,parts.map((n,i)=>sourceObj(i,art(j<3?'pot':'vial')+n,'portion '+(poured.includes(i)?'used':''))).join(''));
- const modeDial=order(modes).map(i=>btn(art(types[i])+'<span>'+modes[i]+'</span>',()=>update({mode:i}),'tool '+(i===mode?'chosen':''),'data-gear="'+i+'" '+(locked?'disabled':''))).join('');
- const liquid=all?75:poured.length/parts.length*75;
- let tank=sink('intake','<span class="kettle"><i style="--amount:'+liquid+'%"></i><b></b><em></em></span><b>'+(all?'已投料':'＋ 投料口')+'</b>',pour,'intake');
- function turn(i){let a=g.slice();a[i]=((a[i]??-1)+1)%v[4].length;update({valves:a})}
- const dest=special?range(2,i=>btn('<span class="knob" style="--angle:'+((g[i]??-1)*90)+'deg"></span><span>'+v[i+2]+'<b>'+(v[4][g[i]]||'转动阀门')+'</b></span>',()=>turn(i),'valvewheel',locked?'disabled':'')):btn('<span class="knob" style="--angle:'+(S.valve?90:0)+'deg"></span>'+(S.valve?'已开阀':'开出料阀'),()=>update({valve:!S.valve}),'valvewheel',locked?'disabled':'');
- const result=j===5?forms[b]:outlets[b][j];
- const plant='<div class="plant" style="--route:'+colors[b]+'">'+tank+'<div class="connect '+(mode>=0?'linkedup':'')+'"></div><div class="engine">'+(mode<0?'<span class="empty">待接设备</span>':art(types[mode])+'<b>'+modes[mode]+'</b>')+'</div><div class="connect '+((special?loaded===2:S.valve)?'linkedup':'')+'"></div><div class="exit">'+dest+'</div><div class="catch"><span class="bottle"><i></i></span><strong>'+(locked?result:'接收瓶')+'</strong></div></div>';
- let params=q?dial('setting',...q.slice(0,6)):'';
- if(special&&S.collecting&&!locked)return collector(v,notes);
- const instruction=(j<3?desc+'。':'')+(j===3?'合并前段提取物，核对甘草去向。':j===4?'接入两种芳香油，核对暂存物和辅料。':j===5?orders[b]+'。':'')+(special?'转动两个阀门分配出口。':'接上设备，打开出料阀。');
- const runNow=()=>{let issue=mode!==expected?'设备与本工单不符。'+notes[b]:special&&v[5].some((val,i)=>g[i]!==val)?v[6]:q&&((S.setting??q[4])<q[6]||(S.setting??q[4])>q[7])?'本段的'+q[0]+'要求为 '+target+'。请重新调节。':'';
- const log=[parts.join('、'),modes[mode],q?q[0]+' '+(S.setting??q[4])+' '+q[5]:'',special?g.map((k,i)=>v[i+2]+'→'+v[4][k]).join('，'):'开阀'].filter(Boolean).join(' / ');
- if(issue)check(false,log,notes[b],issue);else if(special)update({collecting:true,operation:log,feed:0});else run('物料输送 · '+result,()=>check(true,log,notes[b],''),2200)};
- return sim('制备线 · '+chapters[2][5][j],instruction,'<div class="factory">'+shelf+plant+'<div class="devices">'+modeDial+'</div></div>',params+'<details class="logbook"><summary>工艺单与暂存区</summary><p>'+notes[b]+'</p>'+R.steps.slice(0,j).map((z,i)=>'<p>✓ '+outlets[b][i]+'</p>').join('')+'</details>'+(locked?'':btn('清空投料',()=>update({poured:[],held:null}),'muted')),commit(j===5?'成型送检':'运行收液',all&&mode>=0&&(special?loaded===2:S.valve),runNow),notes[b]+(special?v[6]:''),'先拖入全部物料，再接设备、调参数、开阀。'+(q?' 本段目标　'+q[0]+' '+target:'')+'　·　液位与时间为示意。')
-}
-
 function order(a){return a.map((_,i)=>i).sort((x,y)=>Math.sin(19*x+5*c+b*7+j*31+2)-Math.sin(19*y+5*c+b*7+j*31+2))}
-
-
-let fluidFrame=0;
-function fluidStop(){cancelAnimationFrame(fluidFrame);fluidFrame=0}
-function collector(v,notes){
- const d=S.feed??0,g=S.valves,counts=S.collected||[0,0,0,0,0,0],amount=k=>sum(counts.slice(k*3,k*3+3)),to=v[5],ready=()=>[0,1].every(i=>counts[3*i+to[i]]>=99.999);
- function pause(){
- fluidStop();save();const pump=document.querySelector('#pump');if(pump){pump.textContent='启动输送';document.querySelector('.liquidrig').classList.remove('running')}
- }
- function paint(){
- for(let i=0;i<2;i++){
- document.querySelector('#feed'+i+' i').style.height=100-amount(i)+'%';
- document.querySelector('#feed'+i+' output').textContent=Math.round(100-amount(i))+'%';
- }
- for(let i=0;i<3;i++){
- const dest=document.querySelector('#recv'+i);
- [0,1].forEach(k=>{let el=dest.querySelectorAll('i')[k];el.style.height=counts[i+3*k]+'%';el.style.bottom=k?counts[i]+'%':'0%'});
- dest.querySelector('output').textContent=Math.round(counts[i]+counts[i+3])+'%';
- dest.classList.toggle('misroute',[0,1].some(k=>counts[i+3*k]>.001&&to[k]!==i))
- }
- let msg=document.querySelector('.fluidstate');if(!msg)return;
- let bad=counts.some((x,i)=>x>.001&&i%3!==to[Math.floor(i/3)]);
- msg.textContent=bad?'有物料流入其他接收位。复位后重新分配。':ready()?'两路已收齐，可以封存。':amount(d)>=100?'此路已收齐，切换另一出口。':v[d+2]+' → '+v[4][g[d]];
- document.querySelector('.submit').disabled=!ready()
- }
- function pump(){
- if(fluidFrame)return pause();
- if(amount(d)>=100)return toast('此路已排空，请切换另一出口。');
- let last=performance.now(),lastSaved=last;
- document.querySelector('#pump').textContent='暂停输送';document.querySelector('.liquidrig').classList.add('running');
- const tick=t=>{
- let dt=Math.min(100,t-last);last=t;
- const free=100-counts[g[d]]-counts[3+g[d]];if(free<=.00001){pause();toast('接收瓶已满，检查管路。');return}counts[d*3+g[d]]+=Math.min(free,100-amount(d),dt*(S.rate??50)/1000);S.collected=counts;paint();
- if(t-lastSaved>300){save();lastSaved=t}
- if(g[d]!==to[d]&&counts[d*3+g[d]]>=8){pause();return}if(amount(d)>=99.999){counts[d*3+g[d]]+=100-amount(d);paint();return pause()};fluidFrame=requestAnimationFrame(tick)
- };
- fluidFrame=requestAnimationFrame(tick)
- }
- const from=range(2,k=>btn('<span class="vessel"><i></i></span><b>'+v[2+k]+'</b><output>100%</output>',()=>{pause();update({feed:k})},'jug '+(k===d?'active':''),'id="feed'+k+'"'));
- const recv=range(3,i=>btn('<span class="vessel"><i></i><i></i></span><b>'+v[4][i]+'</b><output>0%</output>',()=>{pause();let a=g.slice();a[d]=i;update({valves:a})},'jug '+(g[d]===i?'active':''),'id="recv'+i+'"'));
- handles.push(paint);
- return sim(v[1]+' · 手动收集','先点出口，再点对应接收位。启动输送，待该路排空后切换另一出口。点接收位可以改接。','<div class="liquidrig"><div class="array">'+from+'</div><div class="linkpipe"><span>泵</span></div><div class="array">'+recv+'</div></div>',dial('rate','动画流速',20,100,5,50,'%/秒')+btn('启动输送',pump,'primary','id="pump"')+btn('复位',()=>{pause();update({collected:null,feed:0})},'muted')+btn('返回设备',()=>{pause();update({collecting:false,collected:null})},'muted')+'<b class="fluidstate"></b>',commit('封存两路',ready(),()=>check(true,S.operation+'，双路收集完成',notes[b],'')),v[6],'各路按独立的 100% 进度示意，瓶内颜色表示来源。虚拟进度与实际体积无关。')
-}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&fluidFrame){fluidStop();save();draw()}})
-

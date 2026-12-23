@@ -69,6 +69,7 @@ function route(){
  if(c>=0){db.last=c;openRun(db.active[c])}else draw();window.scrollTo(0,0)
 }
 function openRun(k){
+ if(c===2) return extraction.open(k);
  b=k;db.active[c]=k;
  R=db.runs[c+'-'+b]??={steps:[],live:{},ready:c!==0&&c!==2};
  j=R.pos??R.steps.length;draw()
@@ -103,13 +104,15 @@ function switcher(){
  return ''
 }
 function station(){
+ if(c===2) return extraction.render();
  const a=chapters[c];
  S=R.steps[j]||R.live;
  if(!R.ready)return head()+intro();
  let top='<nav>'+a[5].map((name,i)=>btn('<b>'+(i<R.steps.length?icon('ok',14):num(i))+'</b>'+name,()=>jump(i),i===j?'at':i<R.steps.length?'past':'',i>R.steps.length?'disabled':'')).join('')+switcher()+'</nav>';
- return head()+'<div class="workspace '+(c===2?'pipeline':'')+'">'+top+(j>=a[4].length?finish():[animal,spectrum,processLab,quality,mechanism,indications,safety][c]())+'</div>'
+ return head()+'<div class="workspace '+(c===2?'pipeline':'')+'">'+top+(j>=a[4].length?finish():[animal,spectrum,null,quality,mechanism,indications,safety][c]())+'</div>'
 }
 function draw(){
+ extraction.pause();
  if(typeof stopMotion==="function")stopMotion();sinks={};app.style.removeProperty('--gain');
  action=[];handles=[];app.innerHTML=c<0?home():station();save();
  const batch=document.querySelector('#batch');if(batch)batch.onchange=e=>openRun(+e.target.value);
