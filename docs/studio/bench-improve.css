@@ -1,0 +1,74 @@
+/* 药效与谱效仪器专属反馈 */
+.sim .object.in-slot,.sim .sink.installed {
+ border-color:#32765a;
+ border-style:solid;
+ background:#e1f2d5;
+ color:#164538;
+ box-shadow:inset 0 0 0 1px #518b6b,0 3px #769379;
+}
+.sim .object.in-slot { position:relative }
+.sim .object.in-slot:after {
+ content:"✓";
+ position:absolute;
+ right:-5px;
+ top:-6px;
+ color:white;
+ background:#287152;
+ border-radius:50%;
+ width:21px;
+ font:bold 14px/21px system-ui;
+ text-align:center;
+}
+.sim .bench-next {background:#fff2ce;border-color:#a96117;color:#884600}
+.bench-samples .tubeobj {flex-basis:88px;padding:7px;gap:5px}
+.bench-samples .tubeobj .tube {height:58px}
+.bench-samples .tubeobj .tube b {margin-top:17px}
+.sim .bench-ticket {
+ text-align:left;
+ width:100%;
+ justify-content:flex-start;
+ margin:4px 0;
+ background:#fffdf3;
+ border:1px dashed #adad8f;
+ padding:9px 11px;
+ font-size:.94em;
+}
+.sim .bench-ticket.stamped {background:#e7efda;border-color:#7a9f72}
+.sim .bench-ticket.current {border:2px solid #a96315;background:#fff1cc}
+.bench-ticket b {color:#93500a}
+.bench-ticket.stamped b {color:#207544}
+#bench-reference {max-width:100%;border:1px solid #99ad96;padding:6px;border-radius:8px;background:#fffef6}
+.sim .monitor:has(.bench-fit) .petri {cursor:crosshair;max-width:100%;touch-action:manipulation}
+.sim .lens.aligned {border:3px solid #caff90;box-shadow:0 0 8px #a4f463,inset 0 0 4px #c5ff8f}
+.bench-fit {margin:0 auto 10px;color:#8d4a11}
+.petri:has(.aligned)+.bench-fit {color:#256b4e}
+.bench-measure .labelrow i {
+ flex:1;
+ height:10px;
+ background:linear-gradient(to right,#33816c var(--width),#eae2c7 var(--width));
+ border-radius:4px;
+}
+.bench-measure .labelrow button {margin:4px 0}
+.bench-measure .labelrow .measured {min-width:72px;padding:7px}
+.bench-offset {color:#134c3e;background:#fffdf2;border-radius:5px;padding:4px 9px}
+.sim .toolbar:has(.chips) .chips {align-items:center;justify-content:center}
+@media (prefers-reduced-motion:no-preference){
+ .bench-load,.bench-log .current,.sim .object.in-slot:after {animation:bench-settle .32s ease-out}
+ .bench-next {animation:bench-pulse 1.7s ease-in-out infinite}
+ .busy .sim .peaks button:nth-child(-n+32) i {animation:bench-peak .42s alternate infinite}
+ .bench-measure .measured,.bench-measure .zone {animation:bench-appear .24s ease-out}
+ .sim .monitor:has(.bars) .bar u {animation:bench-rise .32s ease-out;transform-origin:left}
+ .sim .monitor #overlay polyline {animation:bench-appear .36s ease-out}
+}
+@keyframes bench-settle{from {transform:translateY(-9px);opacity:.55} 60%{transform:translateY(2px)}}
+@keyframes bench-pulse{50%{box-shadow:0 0 0 4px #d48f2940}}
+@keyframes bench-peak{from{transform:scaleY(.18);transform-origin:bottom}to{transform:scaleY(1);transform-origin:bottom;background:#d9922d}}
+@keyframes bench-appear{from{opacity:.4}}
+@keyframes bench-rise{from{transform:scaleX(.16)}}
+@media(max-width:760px){
+ .sim .bench-samples .tubeobj{flex-basis:66px}
+ .sim .bench-samples .tubeobj .tube{height:48px}
+ .sim .bench-samples .tubeobj .tube b{margin-top:12px}
+ .sim .bench-measure .labelrow button {font-size:13px;padding:7px}
+ .sim .bench-ticket {font-size:13px}
+}

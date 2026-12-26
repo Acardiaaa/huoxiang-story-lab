@@ -1,0 +1,146 @@
+/* Laboratory controls */
+.lab-modes{display:flex;padding:4px;background:#e9e9db;border-radius:14px;box-shadow:inset 0 0 0 1px #273b2515;flex-shrink:0}
+.lab-modes button{padding:6px 15px;font-size:15px;gap:0;white-space:nowrap}
+.lab-modes svg{margin-right:6px}
+.lab-modes [aria-pressed=true],.lab-modes [aria-pressed=true]:enabled:hover{color:#fffbed;background:#1a5445;box-shadow:0 2px 4px #172c2040}
+.lab-modes button:last-child[aria-pressed=true]{background:#90552e}
+.sound-toggle[aria-pressed=true]{background:#e8efdf}
+.home .task .stamp:has(img){transform:none;overflow:hidden;border-radius:50%;background:#f6dfbd;box-shadow:0 0 0 4px #fff9e9,0 0 0 5px #dbc295}
+.task .stamp img{width:100%}
+.home .next{gap:clamp(10px,1.6vw,28px)}
+.home .next button{white-space:nowrap}
+.home .room{height:max(460px,calc(100svh - clamp(68px,8vh,88px) - clamp(120px,15vh,174px) - 57px))}
+.game-entry{position:absolute;right:3%;bottom:5%;background:linear-gradient(#fffadc,#ffe0a3);border:2px solid #fff3cf;box-shadow:inset 0 0 0 1px #c89353,0 3px 0 #976433,0 6px 12px #341d1288;color:#663814;padding:6px 14px 6px 7px;text-align:left;font-weight:700;border-radius:14px;gap:8px}
+.game-entry small{display:block;font-size:11px}
+.game-entry .ex-tile{width:52px;background-position:100% 100%}
+.game-entry:hover:enabled{transform:translateY(-3px)}
+.guide-cue,.reward,.fine-dial,.collection>div,.study-entry>div,.study-entry .row b,.shelf,.combo,.docket{display:flex;align-items:center}
+.guide-cue{gap:10px;color:#28483b;font-weight:550;line-height:1.55;font-size:.95em}
+.guide-cue img{width:42px;height:42px;border-radius:50%;background:#f7e3c5;object-fit:cover;object-position:50% 10%;border:1px solid #d3b987}
+.sim .bottomline{background:#fffdf5;z-index:2}
+.sim .bottomline .guide-cue{flex:1}
+.sim .bottomline .retry-step{white-space:nowrap}
+.sim .bottomline .primary:enabled{box-shadow:0 3px 0 #0f3f32,0 4px 14px #14503f26}
+.sim .bottomline .primary:active{box-shadow:none}
+.sim .bottomline .feedback{animation:rise-in .24s ease-out}
+@keyframes rise-in{from{opacity:.15;transform:translateY(9px)}}
+.glint{position:fixed;width:9px;height:9px;background:#de9630;pointer-events:none;z-index:8;clip-path:polygon(50% 0,65% 34%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 34%)}
+.glint:nth-child(even){background:#5aa57b}
+.fine-dial{gap:7px;max-width:100%}
+.fine-dial input{min-width:42px;flex:1 1 auto}
+.fine-dial output{white-space:nowrap}
+.fine-dial .nudge{padding:0;width:34px;height:34px;flex:none;font-size:19px;border-radius:50%;border:1px solid #abbeaa;background:#fffdf4;box-shadow:0 2px #bfcebf;touch-action:manipulation}
+.sim .surface{padding-top:clamp(26px,5vh,66px)}
+.sim .toolbar:empty{display:none}
+.simtop .goal{font-size:1em}
+@media(min-width:851px) and (max-height:830px){
+ .sim .surface{padding:22px 2.2% 16px}
+ .simtop .goal{line-height:1.55}
+ .sim .bottomline,.sim .toolbar,.simtop{padding-block:8px}
+}
+@media(max-width:1200px){.tools,.brand{gap:4px}.brand h1 span,.lab-modes span{display:none}header{padding-inline:2vw}.next .big{gap:12px;padding-inline:16px}}
+@media(max-width:1000px){.tools span{display:none}.home .next{gap:10px}.task .stamp{display:none}.home .desk{padding:16px 2vw}.big{font-size:16px}.lab-modes button{padding-inline:12px}}
+@media(max-width:850px){.home .room{height:100%;min-height:430px}.home .task p{max-width:none}.home .desk{padding:12px 4vw;gap:12px}.home .task h2{font-size:20px}.home .next button{padding:9px 14px}.lab-modes svg{display:none}header{gap:6px}.brand h1{font-size:20px}.tools .ghost,.tools .user{padding:6px}.home .next{flex-basis:100%}}
+@media(max-width:760px){
+ .sim .bottomline{display:grid;grid-template-columns:auto 1fr}
+ .sim .bottomline>:is(.feedback,.guide-cue,.footnote,.cycle),.sim .bottomline .submit:only-of-type{grid-column:1/-1}
+ .sim .bottomline .submit{width:100%;min-width:0}
+ .fine-dial input{width:30vw}.fine-dial output{min-width:72px;padding:5px}
+ .sim .dial{gap:6px}.guide-cue{font-size:14px}.guide-cue img{width:34px;height:34px}
+ .sim .surface{min-height:0;padding:18px 9px}
+ .sim .simtop .goal{font-size:14px}
+ .sim .bottomline .feedback b{margin-right:8px}
+}
+@media(max-width:630px){
+ header:has(.lab-modes){flex-wrap:wrap;height:auto;min-height:79px;gap:3px;padding:5px 12px}
+ .lab-modes{order:3;flex:1 0 100%;padding:2px;border-radius:8px}
+ .lab-modes button{flex:1;font-size:13px;padding:5px;border-radius:7px}
+ .lab-modes span,.lab-modes svg{display:inline}
+ .brand .ghost:first-child svg{width:19px}
+ .tools .ghost,.tools .user{padding:6px;gap:4px}
+ .home .room,.home .scene{min-height:368px}
+ .home .spot{min-height:40px}
+ .home .spot:nth-of-type(7){--mx:26%}
+ .room .game-entry{bottom:auto;right:auto;top:81%;left:73%;transform:translate(-50%,-50%);font-size:14px;padding:4px 10px;white-space:nowrap;gap:5px}
+ .room .game-entry .ex-tile{width:35px}
+ .game-entry small{font-size:10px}.game-entry svg{display:none}
+ .home .next button{font-size:14px;padding:9px 11px;gap:6px}
+ .home .meter{gap:2px}.meter i{width:11px}.task h2{margin:0}
+ .tools .user{border:none}
+ .sim .workspace nav{gap:2px}
+ .workspace:has(.sim) nav{display:flex;flex-wrap:wrap;gap:2px}
+ .workspace:has(.sim) nav button{padding:5px 6px;font-size:12px}
+}
+@media(max-width:410px){.tools .ghost,.tools .user{padding:5px}.tools strong{display:none}.room .game-entry{padding-inline:7px}header .brand i{display:none}.home .next{gap:5px}.home .next button{padding:9px}.next .big svg{display:none}}
+@media(max-width:370px){.brand .ghost:nth-last-child(1) svg{display:none}.tools .sound-toggle{padding:3px}.home .spot,.room .game-entry{font-size:12px}header:has(.lab-modes){padding-inline:6px}}
+
+/* The illustrated field journal */
+.collection{background:#f8eed5;border:1px solid #dcca9e;border-radius:12px;padding:12px 8px;text-align:center;margin-top:10px}
+.collection.bound{background:linear-gradient(145deg,#fcedc7,#fffbee)}
+.collection>div{gap:4px;margin-top:8px;justify-content:center}
+.collection button{display:grid;place-items:center;flex:1;min-width:0;padding:4px 0;gap:2px;font-size:11px;color:#735938}
+.collection i,.collection img{width:100%;aspect-ratio:1;max-width:58px;object-fit:contain}
+.collection i{display:grid;place-items:center;min-width:40px;border:1px dashed #bfae82;border-radius:50%;font:italic 16px Georgia;color:#857653}
+.collection .collected{background:#fff9e9;box-shadow:0 2px 4px #86481933}
+.plate-view{text-align:center}
+.plate-view .plate{display:block;margin:auto;width:min(80%,320px)}
+.plate-view button{margin:5px}
+.study-entry{padding-bottom:12px;border-bottom:1px solid #d7dbca}
+.study-entry .row{font-size:15px;border:0;padding-block:12px}
+.study-entry .row b{gap:6px;font-size:13px;color:#77552a}
+.study-entry>div{flex-wrap:wrap;gap:6px}
+.study-entry>div button{font-size:13px;padding:7px 10px}
+.study-entry .revise{color:#84490f;background:#fae7c9}
+.study-entry .passed{background:#dfeee0}
+.reward{background:linear-gradient(120deg,#fbebc6,#fff9ed);padding:12px 20px;border:1px solid #cfac6d;border-radius:16px;gap:16px;margin:10px 0 18px;animation:rise-in .32s}
+.reward .plate{width:94px}
+.reward h2{font-size:24px;margin:3px 0}
+.reward .muted{margin-left:auto}
+/* Parcel sorting bench */
+.dispatch{text-align:center}
+.dispatch .primary,.dispatch .muted{margin:4px}
+.dispatch details{margin-top:14px;text-align:left}
+.shelf{justify-content:space-evenly;gap:7px}
+.shelf>div,.shelf button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;font-size:15px}
+.shelf .ex-tile{width:min(100%,92px);pointer-events:none}
+.shelf small{font-size:12px}
+.combo{justify-content:space-between;min-height:54px}
+.combo strong{color:#974a21}
+.combo button.muted{font-size:13px;padding:6px 14px}
+.belt{position:relative;padding:18px 12px 24px;border-radius:12px;background:repeating-linear-gradient(90deg,#2c4940 0 22px,#203831 22px 24px);border-block:6px solid #af8654;box-shadow:inset 0 4px 12px #15211e}
+.docket{position:relative;z-index:2;background:#fff5d6;margin:auto;max-width:315px;min-height:106px;justify-content:center;flex-direction:column;gap:6px;border-radius:5px;border-inline:4px dotted #ccb285;box-shadow:0 4px 10px #1a211b77;padding:10px;animation:arrive .25s ease-out;cursor:grab;touch-action:none;user-select:none}
+@keyframes arrive{from{transform:translateX(-30%);opacity:.2}}
+.track{position:absolute;bottom:6px;left:8%;width:84%;height:6px;background:#132d25;border-radius:4px;overflow:hidden}
+.track i{display:block;background:#ffdc78;height:100%;transform-origin:left}
+.missed .track i{background:#de8d53}
+.dispatch .answer{min-height:1.8em;font-weight:600;color:#83441c;font-size:15px}
+.dispatch .case-bin{background:#fbf2d8;border:1px solid #ceae78;box-shadow:0 4px #b49361}
+.dispatch .case-bin span{background:#224f42;color:white;display:block;border-radius:6px;padding:4px;width:95%;font-size:14px}
+.dispatch .case-bin.sent{background:#c4eaca;box-shadow:0 4px #3e805b}
+.dispatch .case-bin:disabled{opacity:.45}
+.paused .belt,.paused .shelf,.paused .answer{visibility:hidden}
+@media(max-width:590px){
+ .collection>div{display:grid;grid-template-columns:repeat(4,1fr)}.collection button{font-size:12px}.collection i,.collection img{width:43px}
+ .reward{gap:8px;padding:8px}.reward h2{font-size:18px}.reward .plate{width:58px}.reward button{padding:6px;font-size:13px;white-space:nowrap}
+ .shelf{gap:4px}.shelf .ex-tile{width:100%;max-width:70px}.shelf :is(button,div){font-size:14px}
+ .dispatch .case-bin span,.shelf small{font-size:11px;letter-spacing:0}
+ .dispatch .answer{min-height:3em;margin:10px 0}
+ .combo{font-size:14px}
+ .mtitle h2{font-size:19px}
+}
+/* Keep instructions within view above tall instruments on narrow screens. */
+@media(max-width:760px){
+ .sim:has(.guide-cue){display:flex;flex-direction:column;position:relative}
+ .sim:has(.guide-cue) .bottomline{display:contents}
+ .sim:has(.guide-cue) .surface{order:2}
+ .sim:has(.guide-cue) .toolbar{order:3}
+ .sim .guide-cue{order:1;background:#f7efd9;padding:7px 12px}
+ .sim:has(.guide-cue) .submit,.sim:has(.guide-cue) .cycle{order:4;position:static;width:calc(100% - 20px);margin:10px}
+ .sim:has(.guide-cue) .cycle:not([hidden])~.submit{display:none}
+}
+
+.docket.carrying{cursor:grabbing;opacity:.83;animation:none}
+.dispatch .case-bin.receiving{outline:3px solid #c4791d;transform:translateY(-5px)}
+.dispatch .combo button:disabled{opacity:.5}
+@media(max-width:630px){.room:not(:has(.game-entry)) .spot:nth-of-type(7){--mx:50%}}
+@media(max-width:630px){.room .game-entry:hover:enabled,.room .game-entry:enabled:active{transform:translate(-50%,-48%)}}

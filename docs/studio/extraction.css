@@ -329,3 +329,43 @@
  .ex-room .brew-adjust:has(.brew-time){row-gap:10px}
 }
 @media(prefers-reduced-motion:reduce){.ex-room .brew-cue::after{animation:none}}
+
+/* Cross-form reference and practice controls */
+.ex-hero .brew-compare-btn{margin:12px 0 0 10px;color:#174c40}
+.ex-meta .brew-compare-btn,.ex-room .brew-preset{color:#155746;background:#e0f2e1;border:1px solid #96bba5;font-weight:600}
+.ex-room .brew-preset{min-height:42px;white-space:nowrap}
+.ex-room .brew-preset:hover{background:#cfebcc}
+.brew-auto{display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:40px}
+.brew-auto input{width:18px;height:18px;margin:0;accent-color:#155746}
+.brew-stages{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.brew-stages button,.mcontent .brew-stages button.primary{margin:0;padding:7px 3px;font-size:15px}
+.brew-compare article{display:grid;grid-template-columns:60px 1fr;gap:14px;align-items:center;padding:12px;border-bottom:1px solid #d9ddce;font-size:15px}
+.brew-compare article.current{background:#eaf3e2;border-radius:10px}
+.brew-compare strong,.brew-compare small{display:block}
+.brew-compare strong{color:#144d3d;font-size:16px}
+.brew-compare b{font-size:14px;color:#226148}
+.brew-compare small{letter-spacing:0}
+.brew-density{position:relative;height:9px;border-radius:7px;background:#79958b;margin:8px 5px 2px}
+.brew-density i{position:absolute;height:100%;background:#9befad}
+.brew-density b{position:absolute;height:21px;width:5px;background:#ffd287;border-radius:3px;top:-6px;transform:translateX(-50%);box-shadow:0 0 0 1px #24433a}
+.ex-density .ex-monitor small{color:#c6efcc;letter-spacing:0}
+@media(max-width:1000px){
+ .ex-room .ex-meta{flex-wrap:wrap}
+}
+@media(max-width:650px){
+ .brew-density{width:calc(100% - 10px)}
+ .brew-compare article{grid-template-columns:44px 1fr;font-size:14px;padding:10px 2px;gap:8px}
+ .brew-compare .ex-tile{width:44px}
+ .brew-compare strong{font-size:15px}
+ .brew-stages button,.mcontent .brew-stages button.primary{font-size:13px}
+ .ex-room .ex-meta .ex-switch{order:3;width:100%;justify-content:center}
+ .ex-room .ex-meta .ex-switch button{flex:1}
+ .ex-room .ex-meta .muted{flex:1;white-space:nowrap}
+ .ex-room .brew-adjust:has(.brew-preset) strong{flex-basis:100%}
+ .ex-room .brew-adjust:has(.brew-preset) button:is(.brew-preset,.primary){flex:auto}
+ .ex-controls .brew-auto{font-size:12px;gap:3px}
+ .ex-room .ex-controls .brew-auto+span{display:none}
+}
+.ex-weight .brew-accurate{color:#116245;font-weight:650}
+.brew-gained{width:max-content;max-width:min(380px,85vw);white-space:normal}
+@media(prefers-reduced-motion:reduce){.brew-gained{animation:none}}

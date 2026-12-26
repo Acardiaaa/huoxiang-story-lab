@@ -87,3 +87,11 @@
  .cover-colophon{position:absolute;bottom:2.2%;left:4%;right:4%;width:auto;padding:0;font-size:clamp(8px,.63cqw,10px);}
 }
 @media(max-width:760px){.cover-institutions{gap:10px;margin-top:16px;}.cover-institutions .fudan-official-mark{width:95px;}.cover-institutions .shmc-official-mark{width:140px;}.institution-divider{height:24px;}}
+
+.course-doors{display:flex;gap:14px;align-items:center;justify-content:center}
+.course-doors .cover-start{white-space:nowrap;gap:.7em;text-decoration:none;padding-inline:1em;letter-spacing:.06em}
+.course-doors .journal-door{background:#fff9ebcc;color:#344f39;border-color:#88987d;box-shadow:none}
+.course-doors .journal-door:hover{background:#fff9eb}
+.cover-cta p{text-align:center;letter-spacing:.06em;color:#576849}
+@media(max-width:760px){.course-doors{gap:8px}.course-doors .cover-start{min-width:0;font-size:14px;min-height:46px;padding:8px 10px;gap:5px}}
+@media(min-width:761px) and (max-width:1050px){.course-doors .cover-start{width:auto;min-height:34px}.cover-cta{top:76%}}
